@@ -1,6 +1,6 @@
 # Roadmap
 
-## Updated 24 October 2026 (Now/Next rewritten to the 24 Oct plan)
+## Updated 29 November 2026 (Later: field app and grid ref tool added); Now/Next as of 24 Oct -- the live list is `03`
 
 ---
 
@@ -96,6 +96,11 @@ Wil's partner's laptop, the full suite (Q68), her own empty database plus an opt
 database (Q69).
 
 ### Later
+
+- **Field recording app** (winter 2026-27): offline phone web app for Wil and Katy -- quick species
+  records plus Wil's own survey forms, photos, offline map; feeds Data Entry. Decisions and plan in
+  `03` "Next (29 Nov)" and project doc `claude/79`.
+- **Grid reference lookup tool**: standalone first, later inside Observatum (`03` "Next (29 Nov)").
 
 **Batch maps screen** (the script works now; Q41–Q50 answered). **Final manuals** for Lector
 and Observatum from annotated screenshots. **Shared Longhorn dataset with the partner** (M2).

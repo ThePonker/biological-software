@@ -1,10 +1,10 @@
 # Faults
 
-## Updated 25 November 2026
+## Updated 29 November 2026
 ## Open faults carry an action. Closed ones are kept in brief, because knowing
 ## what has already gone wrong is how the rules in `05` were earned. Older closed
 ## faults are in `06b_Faults_Closed.md` (split out 12 Oct). New faults take the
-## next free number (F122 next).
+## next free number (F130 next).
 
 ---
 
@@ -219,6 +219,20 @@ species and doubles, but not that Stage, Method or Sex hold a value from their o
 holds case variants ("Pitfall Trap" 11, "Field Observation" 5, "not recorded" 2). **Action:** a check
 that lists rows whose Stage / Method / Sex / Determiner is not a known value (small; not built).
 
+### F128. Discard relabels a partly committed job "discarded"
+*Found 28 Nov.* "Jukes Brum" (2 Oct) and "Jukes Dartford" (8 Oct) were committed in full, but the
+October commit left the spreadsheet's blank rows in staging (fixed since, F116), so each job stayed
+"active"; Discard job, pressed about 18 s later to clear them, labelled the job "discarded". The
+records were never affected. It can still happen when rows are held back on purpose ("To check")
+and the job is later discarded. **Action (idea, not agreed):** Discard leaves the status alone, or
+says "Committed (rest discarded)", once any of a job's records were committed.
+`reinstate_jukes_20261128.py` accepts "discarded" only with no staged rows and the whole batch present.
+
+### F129. A re-determination after commit does not reach the linked specimen
+*Found 25 Nov.* A record re-determined in Observation Data after commit keeps its specimen under the
+old name (specimens take the record's details only at commit). **Action:** review point -- warn on
+edit, or offer to update the linked specimen.
+
 ### F111. A pytest-xdist worker crash ("node down") in Claude's workspace
 Seen twice (Round 19 and Round 20 full runs, Linux offscreen, `-n 3`), not reproduced on Wil's PC (2,321
 and 2,340 passed). **Watch:** if it appears on the PC, run that file alone with `-p no:randomly -x`.
@@ -226,6 +240,22 @@ and 2,340 passed). **Watch:** if it appears on the PC, run that file alone with 
 ---
 
 ## Closed since 10 October
+
+### F125. Grid paste stepped over Check / Check note / Keep -- CLOSED 25 Nov (`d7c734d`)
+A block copied in the grid across those columns landed 2-3 columns left of where it belonged.
+`DataEntry/grid_clipboard.py`: in-app blocks keep their copied spacing; grid-shaped text from
+elsewhere fills every column; old pre-16 Oct sheets still step over; Excel quoted cells read as one
+cell; Windows CRLF no longer breaks the in-app match. Open edge: a grid-shaped block with Check and
+VC No. all blank and narrower than an old sheet is still read as an old sheet.
+
+### F126. Committing with Keep ticked but no specimens made -- CLOSED 25 Nov (`986e3b7`)
+Bristol was committed with 21 rows ticked Keep and Make specimens not pressed, so no specimens were
+made (mended by `make_bristol_keeps_20261125.py`). Commit now asks: Make them now / Commit anyway /
+Cancel.
+
+### F127. Curator tree missed species filed under a subgenus -- CLOSED 25 Nov (`bd2b8a6`)
+Species of a genus UKSI files as a Subgenus (*Gymnopternus* under *Hercostomus*, species with a
+blank genus) were left out; the full suite failed on Diptera 766 vs 767. Now shown.
 
 ### F119. Edit Specimen showed "no location" and an empty VC box -- CLOSED 25 Nov
 The VC box and the mini map followed the grid ref only when it was edited (`editingFinished`);

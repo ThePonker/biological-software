@@ -1,7 +1,7 @@
 # Data Entry
 
 ## The recording grid
-## Updated 18 November 2026 (§8b Visits & weather); §7b, §8a, §9 on 24 October
+## Updated 29 November 2026 (§8c Keep and Make specimens); §8b 18 Nov; §7b, §8a, §9 on 24 October
 ## Consolidates `26_Data_Entry_Design.md` (the design) and
 ## `27_Data_Entry_State.md` (what was built). The research behind it is in
 ## `25_Data_Entry_Research.md`, which remains worth reading.
@@ -295,6 +295,22 @@ committed survey's report pack (Examen, Table 4.1) finds it. Refuses on an away 
 typed in any column; a line with a photo or specimen attached is kept) and closes the job when
 nothing else is left. A row with something typed but no species stays in Data Entry and is listed
 by grid row number in *Check before commit* and in the commit summary.
+
+## 8c. Keep and Make specimens (24–25 November 2026)
+
+- **Keep column:** K, Space or double-click ticks a row; once made it shows "made N" (greyed); the
+  header sort puts made rows first, then ticked. Added to older databases by
+  `scripts/add_staging_check_columns.py` (dry run, backup, --apply).
+- **Make specimens…** (Data Entry, and Observation Data for committed records): review screen, one
+  specimen per row up to the No. less any made; condition Good; preparation from the order;
+  storage/drawer optional; preview; backup; one write. Staged rows' specimens are linked at commit
+  and take the record's final details.
+- **Species card pill:** "Spec. 6 (♂4 ♀2) · +2 to keep (♂1 ♀1)" -- rows ticked Keep and not yet made,
+  in any open job, one per row; shortens to "Spec. 6 (+2)" to fit.
+- **Commit** asks when rows are ticked Keep with none made: Make them now / Commit anyway / Cancel.
+- **Paste:** blocks copied in the grid keep their spacing across Check / Check note / Keep (F125).
+- Committed jobs can be put back into Data Entry by a one-off reinstate script (Coedely, Bristol,
+  Birmingham, Sundon, Slade Green); not needed once keeps are ticked before commit.
 
 ## 9. Known constraints
 

@@ -5,6 +5,24 @@
 
 ---
 
+### Session 55 — 20–29 November 2026
+
+**Reports, Make specimens and keeps.** 20 Nov: nightly encrypted backup to the USB pen (generic,
+"last backed up" in Atrium), then the Warwick report (Budbrooke Lodge Farm) filled in gap by gap;
+sent 23 Nov. 22–23 Nov: Coedely finished for Richard (record list, tables, weather); Hook fix
+script (method spellings, sub-locations). 24 Nov: Round 2 tidy-up, photo health check, Round 3 "one
+rule in one place" (Rare/Scarce, grid squares, one UKSI lookup, dates and colours), Round 4 with
+Notable A / NA told apart by line; 703 OBS-USR keys renumbered, grid precision filled; Coedely grid
+refs corrected. 25 Nov: **Make specimens** and the Keep column (`25570c9`), the sandbox, name
+tidies (F118, F120), the paste fix (F125), the keep pill, the Insect Collection reload, the commit
+keep prompt (F126) and the Curator subgenus fix (F127); Coedely and Jukes Bristol put back into
+Data Entry and recommitted with their keeps. Full suite 2,818 passed; reference check ALL MATCH.
+27 Nov: RWE Coedely report text (section 1.2.1) agreed for Richard; field app options written up
+(project doc 77); grid ref lookup tool agreed. 28 Nov: Scunthorpe and Hook background reading
+(doc 78); Birmingham, Sundon and Slade Green put back into Data Entry (`reinstate_jukes_20261128.py`,
+F128 found). 29 Nov: Wil's Coreo account read (forms, records, pick lists), four research agents,
+field app plan and decisions (doc 79).
+
 ### Session 54 — 17–19 November 2026
 
 **Nottingham report, then the report tools.** 17–18 Nov: the Flauna report template (`.dotx`,

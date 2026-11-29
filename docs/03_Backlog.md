@@ -1,6 +1,6 @@
 # Backlog
 
-## Updated 25 November 2026 (Rounds 2-4, Na/NA, Make specimens, sandbox; see "Next (25 Nov)"); older sections below
+## Updated 29 November 2026 (keeps, reinstates, field app plan; see "Next (29 Nov)"); older sections below
 ## Check this before starting a session.
 
 This file is the working list: how we work, what is next, what is decided but not built,
@@ -25,6 +25,69 @@ Round 8 commit, `6b76546` in the agents' clone). Every outstanding test passed (
 Lector is paused. **Q1 (the next big job) is still Wil's to decide**; the small-fixes round
 comes first either way. *(Update 24 Oct: Q1 was settled by the order of work of 14 Oct and the
 24 Oct plan below; Rounds 5–11 are built, see "Next (24 Oct)".)*
+
+---
+
+## Next (29 Nov): keeps on committed jobs; field app planned
+
+**Committed and pushed 25 Nov (Wil's tests passed; full suite 2,818 passed after the Curator fix;
+reference check 26 Nov 00:00 ALL MATCH):**
+- `d7c734d` Grid paste fix (`DataEntry/grid_clipboard.py`, F125).
+- `407bfde` Species card "Spec." pill counts rows ticked Keep and not yet made, in any open job,
+  one per row with a sex split ("+2 to keep"), shortening itself to fit (`InfoService.kept_to_make`).
+- `7546760` Insect Collection reloads once on its next visit after Make specimens / a delete on
+  Observation Data, an import, or a visit to Data Entry.
+- `986e3b7` Commit asks first when rows are ticked Keep with no specimens made: Make them now /
+  Commit anyway / Cancel (`grid_specimens.confirm_keeps_before_commit`, F126).
+- `bd2b8a6` Curator tree shows species of a genus UKSI files as a subgenus (F127).
+- USB backup 25 Nov 23:50.
+
+**Committed jobs put back into Data Entry to tick Keep (one-off scripts, dry run, backup, --apply):**
+- Coedely (`reinstate_coedely_20261125.py`, 25 Nov): recommitted 17:06 as 700 records (three rows
+  removed while staged, intended), 21 photos and 27 specimens linked; embargo 2028-11-25 (intended).
+- Jukes Bristol (`reinstate_bristol_20261125.py`): recommitted 23:26 (150 records, embargo
+  2028-10-08 kept); 21 keeps made afterwards by `make_bristol_keeps_20261125.py` (specimens 2,904 ->
+  2,925).
+- **Birmingham, Sundon, Slade Green** (`reinstate_jukes_20261128.py`, 28 Nov 10:22): 172 + 198 + 441
+  records back in jobs "Jukes Brum", "Jukes Toddington", "Jukes Dartford" (records 26,126 -> 25,315).
+  Backup `reference\observatum_pre_reinstate_jukes_brum_sundon_dartford_20261128_102240_042392.db` +
+  `_map.csv`. **Wil to do:** tick Keep, make specimens, commit each job (a minute or two apart; two
+  commits in the same second share a batch name), then `scripts\check_reference_figures.py` must say
+  ALL MATCH. The three "| Moved from s.l./agg." import notes are lost on recommit (species already right).
+- Going forward: tick Keep before committing (the commit prompt now asks), so no more reinstates.
+
+**Recommitted 29 Nov 22:56-23:00 (checked on a clean copy):** Birmingham 172, Sundon 198, Slade Green 441
+records identical to the originals in every field except key, import note and timestamps; embargoes kept;
+kept specimens linked (19 / 19 / 39); jobs committed, no staged rows left; reference check ALL MATCH.
+
+**Loose end -- specimens to check (possible doubles, Wil to look in the drawers):** new specimens made
+25-28 Nov from records whose Steven Falk-determined specimens were already entered in September. Same
+species, date and site as an older specimen: 3085 *Andrena bicolor* M, Scunthorpe 21/06 (older 2717 M);
+3086 *A. wilkella* M, Scunthorpe 21/06 (2721 F); 3090 M and 3091 F *A. labialis*, Slade Green 15/06
+(2656 F, 2657 F, 2658 M); 3120 *A. flavipes* F, Slade Green 15/06 (2654 M); 3123 *Ceroxys urticae* M,
+Slade Green 15/06 (2661 F); 3126 *Panurgus calcaratus* M, Slade Green 15/06 (2659 M). Also 3113 and 3115
+*Pseudospinolia neglecta*, Slade Green 22/05 (two records, one specimen each). If any are doubles: a
+dry-run script removes the extra and keeps the record link on the original. 2026 specimens = 650 (395
+entered Apr-Oct, 255 made since 24 Nov). **Hook:** 29 specimens were entered by hand on 24 Nov
+(ids 2912-2940, July visits); do not tick Keep on those rows, and link them to their records after Hook
+is committed.
+
+**Open, small:** F128 (Discard relabels a partly committed job); F129 (a re-determination after
+commit does not reach the linked specimen -- warn on edit?); `kept\_expired` grows ~140 MB per
+commit / make / delete (empty by hand); spider default preparation; F120 name spellings; F121
+Stage/Method/Sex check; "Luff, Martin" (12 Scunthorpe rows) -> Luff, M.L.?; freeze Coedely, Warwick
+(and Coedely after recommit) in `reference_figures.json` once reports are issued.
+
+**Planned, not started:**
+- **Field recording app** (Wil and Katy, Pixel phones): iRecord-style quick records plus Coreo-style
+  forms Wil designs himself, photos, Personal/Commercial, offline, feeding Data Entry (pot refs fill
+  trap / sub-location / grid ref). Decided 29 Nov: web app (PWA) first, Android app only if the
+  phone test fails; spreadsheet-style form designer with live preview first; **offline map in
+  version 1**; Coreo set aside; name later. About 9-12 build days. Plan and research: project docs
+  `claude/77`, `claude/79`. First step: a plan sheet (screens, form-file layout, export columns).
+- **Grid reference lookup tool** (agreed 27 Nov, not started): standalone first, later part of
+  Observatum; OS map (offline 1:250k tiles already held, OS Maps API online for close zoom), VC
+  boundaries, squares and grid-ref panel, batch VC check; PySide6; about 4-6 sessions.
 
 ---
 
