@@ -31,7 +31,7 @@ def classify_sex(value):
     """'m' | 'f' | None for a stored sex value.
 
     Tolerant of what is actually in the database and what might be typed:
-    Male / male / M / 1m all give 'm'; Female / F / 2f give 'f'; Unknown,
+    Male / male / M / 1m all give 'm'; Female / F / 2f give 'f'; Mixed, Unknown,
     blank and anything unrecognised give None.
 
     Female is tested first: both words would otherwise match on an initial
@@ -39,6 +39,8 @@ def classify_sex(value):
     """
     s = (value or "").strip().lower()
     if not s:
+        return None
+    if s.startswith("mix"):            # "Mixed" is a group of both sexes, not a male (F130)
         return None
     if s.startswith("f") or s.startswith("\u2640") or "female" in s:
         return "f"

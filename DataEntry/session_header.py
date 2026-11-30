@@ -8,12 +8,10 @@ from __future__ import annotations
 
 # ---- controlled-vocabulary sourcing -----------------------------------------
 
-FALLBACK_METHODS = [
-    "Field observation", "Pitfall trap", "Flight interception trap", "Malaise trap",
-    "Water trap", "Yellow pan trap", "Light trap", "Beating", "Sweep net",
-    "Suction sample", "Hand search", "Sieving", "Grubbing", "Direct search",
-]
-FALLBACK_STAGES = ["Adult", "Larva", "Nymph", "Pupa", "Egg", "Juvenile", "Not recorded"]
+# The fallbacks are the suite's own lists (shared\vocab.py), not a second copy: a private
+# list here once wrote "Pitfall trap" and "Sweep net" beside Observatum's spellings (30 Nov 2026).
+from shared.vocab import SAMPLE_METHOD_OPTIONS as FALLBACK_METHODS  # noqa: E402
+from shared.vocab import STAGE_OPTIONS as FALLBACK_STAGES  # noqa: E402
 from shared.vocab import SEX_OPTIONS as FALLBACK_SEXES  # noqa: E402  (one sex list, R13)
 
 

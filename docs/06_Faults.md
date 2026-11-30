@@ -1,10 +1,10 @@
 # Faults
 
-## Updated 29 November 2026
+## Updated 30 November 2026
 ## Open faults carry an action. Closed ones are kept in brief, because knowing
 ## what has already gone wrong is how the rules in `05` were earned. Older closed
 ## faults are in `06b_Faults_Closed.md` (split out 12 Oct). New faults take the
-## next free number (F130 next).
+## next free number (F131 next).
 
 ---
 
@@ -216,8 +216,10 @@ moves recorder filters, stats and what goes to iRecord. **Wil to decide** whethe
 ### F121. The pre-commit check does not look at Stage / Method values
 The F118 rows passed *Check before commit*: it checks dates, counts, site, grid ref, VC, recorder,
 species and doubles, but not that Stage, Method or Sex hold a value from their own list. Staging also
-holds case variants ("Pitfall Trap" 11, "Field Observation" 5, "not recorded" 2). **Action:** a check
-that lists rows whose Stage / Method / Sex / Determiner is not a known value (small; not built).
+holds case variants ("Pitfall Trap" 11, "Field Observation" 5, "not recorded" 2). *30 Nov:* the Stage,
+Method and Sex lists are now one (`shared/vocab.py`) and the existing spellings were tidied
+(`tidy_vocab_20261130.py`, `tidy_wrong_fields_20261130.py`). **Action:** a check that lists rows whose
+Stage / Method / Sex / Determiner is not on its list (small; not built).
 
 ### F128. Discard relabels a partly committed job "discarded"
 *Found 28 Nov.* "Jukes Brum" (2 Oct) and "Jukes Dartford" (8 Oct) were committed in full, but the
@@ -240,6 +242,11 @@ and 2,340 passed). **Watch:** if it appears on the PC, run that file alone with 
 ---
 
 ## Closed since 10 October
+
+### F130. "Mixed" counted as male -- CLOSED 30 Nov
+`shared/sex_summary.classify_sex` took any value starting "m" as male, so "Mixed" counted as a male in
+Data Entry's kept-rows count (no kept rows were affected on the day). It now returns no sex for
+"Mixed". Found with the method / stage / sex tidy (Data Entry had its own method list, now gone).
 
 ### F125. Grid paste stepped over Check / Check note / Keep -- CLOSED 25 Nov (`d7c734d`)
 A block copied in the grid across those columns landed 2-3 columns left of where it belonged.

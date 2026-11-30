@@ -91,6 +91,10 @@ becomes a structured filter rather than a free-text grep.
 Date, Sub-location, Trap, Visit, Comment, VC No., VC, Recorder, Determiner,
 Common Name, Order, Family, Site.
 
+Sex, Stage and Method pick from the suite's own lists in `shared/vocab.py` (one copy, shared with
+Observatum; 30 Nov 2026). Data Entry used to fall back to a private method list with other
+spellings, which is how "Pitfall trap" and "Pitfall Trap" both reached the records.
+
 Header order and widths are drag-adjustable and saved to `QSettings`, with a
 column-count guard so a change to `COLUMNS` resets the layout rather than
 crashing.

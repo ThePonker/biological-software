@@ -1,6 +1,6 @@
 # Backlog
 
-## Updated 29 November 2026 (keeps, reinstates, field app plan; see "Next (29 Nov)"); older sections below
+## Updated 30 November 2026 (report drafts, one word list, spelling tidy; see "Next (30 Nov)"); older sections below
 ## Check this before starting a session.
 
 This file is the working list: how we work, what is next, what is decided but not built,
@@ -25,6 +25,47 @@ Round 8 commit, `6b76546` in the agents' clone). Every outstanding test passed (
 Lector is paused. **Q1 (the next big job) is still Wil's to decide**; the small-fixes round
 comes first either way. *(Update 24 Oct: Q1 was settled by the order of work of 14 Oct and the
 24 Oct plan below; Rounds 5–11 are built, see "Next (24 Oct)".)*
+
+---
+
+## Next (30 Nov): Scunthorpe and Hook drafts; one word list for method, stage and sex
+
+**Report drafts (front matter, introduction, site description, legislation and policy only):**
+`Jobs\2026 - 2027\Scunthorpe\Report\Conesby Quarry Scunthorpe Invertebrate Survey Report v0.1 draft
+(introduction and policy).docx` and `Jobs\2026 - 2027\Hook\Report\Murrell Green Hook Invertebrate
+Survey Report v0.1 draft (introduction and policy).docx`. Build sources:
+`FLAUNA\Templates\Reports\Template source\scunthorpe_hook_build\` (README.txt). **Wil to do:** fill in
+the yellow-highlighted items (dates, figures, local plan details to confirm). Methods, results and
+the later sections wait until asked.
+
+**One word list (code, delivered 30 Nov, Wil's tests passed; to commit):** `shared/vocab.py` now holds
+the stage and method lists as well as sex; Observatum's `constants.py` and Data Entry's
+`session_header.py` import them (Data Entry's private fallback list, the source of "Pitfall trap",
+"Sweep net" and "Field observation", is gone). Method list gains Flight Interception Trap, Malaise
+Trap, Water Trap, Yellow Pan Trap, Suction Sample, Hand Search, Sieving, Grubbing, Direct Search.
+`shared/sex_summary.classify_sex` no longer counts "Mixed" as male (F130). Test
+`tests/test_vocab_lists_20261130.py`. Files: `shared/vocab.py`, `Observatum/src/utils/constants.py`,
+`DataEntry/session_header.py`, `shared/sex_summary.py`, the test.
+
+**Data tidy, applied 30 Nov (dry run, backup, --apply; reference check ALL MATCH after each):**
+- `tidy_vocab_20261130.py` 07:54: 2,930 rows (records, staged rows, contributed records): Sweep
+  netting -> Net 54; Pitfall trap -> Pitfall Trap; Field observation -> Field Observation; Flight
+  interception trap -> Flight Interception Trap; "Not  recorded" / "Not Recorded" -> Not recorded.
+  Backup `reference\observatum_pre_tidy_vocab_20261130_075439_163744.db` + `_changes.csv`. Second run
+  for staged "Hand search" (2) -> Hand Search and "Sieved" (3) -> Sieving (Wil to run).
+- `tidy_wrong_fields_20261130.py` 08:01: 32 records. Machen 2024: 15 with sex and stage swapped put
+  back; 16 with "Adult" as sex -> stage Adult, sex Not recorded; Alsager 24552 *Quedius curtipennis*
+  stage "2" -> Adult. Backup `reference\observatum_pre_tidy_wrong_fields_20261130_080152_308457.db`.
+- **Left as they are (Wil, 30 Nov):** iRecord's own spellings ("adult", "not recorded", "pre-adult",
+  "mine"; iRecord owns them and sync rewrites them; filters and counts ignore case); methods Unknown
+  (Machen 2024, Bicester 2025), Other (Fermyn 2024, Glory Park 2024) and Collected (Glory Park 2024,
+  Birmingham 2026).
+- Checked 30 Nov: no figure reads method, stage or sex (Examen, SQI, species and key counts); report
+  species accounts print the method in lower case and leave out Unknown / Other; Observatum's Method
+  filter and Data Entry's double check ignore case.
+
+**Field app:** the tidy-up list from the field-app chat is done; note for that chat is project doc
+`claude/84_Vocab_Tidy_For_Field_App_20261130.md` (the app should take its lists from `shared/vocab.py`).
 
 ---
 
@@ -75,7 +116,7 @@ is committed.
 **Open, small:** F128 (Discard relabels a partly committed job); F129 (a re-determination after
 commit does not reach the linked specimen -- warn on edit?); `kept\_expired` grows ~140 MB per
 commit / make / delete (empty by hand); spider default preparation; F120 name spellings; F121
-Stage/Method/Sex check; "Luff, Martin" (12 Scunthorpe rows) -> Luff, M.L.?; freeze Coedely, Warwick
+Stage/Method/Sex check (lists now one, 30 Nov; the check itself not built); "Luff, Martin" (12 Scunthorpe rows) -> Luff, M.L.?; freeze Coedely, Warwick
 (and Coedely after recommit) in `reference_figures.json` once reports are issued.
 
 **Planned, not started:**

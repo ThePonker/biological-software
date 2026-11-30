@@ -10,31 +10,11 @@ Note: Application metadata (APP_NAME, APP_VERSION) is in src.core.config.AppConf
 # CONTROLLED VALUE LISTS
 # =============================================================================
 
-from shared.vocab import SEX_OPTIONS  # noqa: E402,F401  (one sex list for the suite, R13)
-
-# iRecord Stage/Life stage termlist
-STAGE_OPTIONS = [
-    '', 'Adult', 'Teneral', 'Pupa', 'Larva', 'Immature', 'Nymph',
-    'Larval web', 'Larval case', 'Leaf-mine', 'Egg', 'Other',
-    'Exuvia', 'Flowering', 'Fruiting', 'Gall', 'Not recorded',
-    'Spawn', 'Vegetative', 'Juvenile', 'Tadpole', 'Nest',
-    'Mature', 'Seedling'
-]
+# One home for the sex, stage and method lists (shared\vocab.py), so Data Entry and Observatum
+# cannot drift apart (R13; stage and method moved 30 Nov 2026).
+from shared.vocab import SEX_OPTIONS, STAGE_OPTIONS, SAMPLE_METHOD_OPTIONS  # noqa: E402,F401
 
 CERTAINTY_OPTIONS = ['Certain', 'Likely', 'Uncertain']
-
-# iRecord Sample Method termlist (from https://irecord.org.uk)
-SAMPLE_METHOD_OPTIONS = [
-    '', 'Unknown', 'Field Observation', 'Quadrat', 'Transect', 'Net',
-    'Pitfall Trap', 'Light Trap', 'Transect Section', 'Parent sample',
-    'Child sample', 'Timed Count', 'Timed Count Count', 'TreeInitialRegistration',
-    'TreeVisit', 'Garden Bird Survey count', 'Visit', 'Seasearch buddy pair',
-    'Seasearch habitat', 'Grid square', 'MV Light', 'Actinic Light',
-    'Daytime observation', 'Dusking', 'Attracted to a lighted window',
-    'Sugaring', 'Wine Roping', 'Beating tray', 'Pheromone trap',
-    'Other method (add comment)'
-]
-
 
 VERIFICATION_STATUS_OPTIONS = ['Accepted', 'Unconfirmed', 'Pending', 'Rejected']
 

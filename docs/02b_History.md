@@ -5,6 +5,15 @@
 
 ---
 
+### Session 56 — 30 November 2026
+
+**Report drafts and one word list.** Scunthorpe (Conesby Quarry) and Hook (Murrell Green) report
+drafts written to the end of Legislation and policy, with gaps highlighted for Wil. The field-app
+chat's tidy-up list discussed and done: method, stage and sex counted by origin (the lower-case values
+are iRecord's own), no figure reads them, one list in `shared/vocab.py` with Wil's extra methods,
+"Mixed" no longer male (F130); 2,930 spellings and 32 wrong-field Machen / Alsager rows fixed by
+one-off scripts with backups. Reference check ALL MATCH after each.
+
 ### Session 55 — 20–29 November 2026
 
 **Reports, Make specimens and keeps.** 20 Nov: nightly encrypted backup to the USB pen (generic,
