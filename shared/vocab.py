@@ -21,11 +21,12 @@ STAGE_OPTIONS = [
     'Mature', 'Seedling'
 ]
 
-# iRecord Sample Method termlist (from https://irecord.org.uk), plus Flight Interception Trap
-# (Wil's own trap; added 30 Nov 2026)
+# iRecord Sample Method termlist (from https://irecord.org.uk), plus Wil's own methods (Flight
+# Interception Trap to Direct Search, from Data Entry's old private list; added 30 Nov 2026)
 SAMPLE_METHOD_OPTIONS = [
     '', 'Unknown', 'Field Observation', 'Quadrat', 'Transect', 'Net',
-    'Pitfall Trap', 'Flight Interception Trap', 'Light Trap', 'Transect Section', 'Parent sample',
+    'Pitfall Trap', 'Flight Interception Trap', 'Malaise Trap', 'Water Trap', 'Yellow Pan Trap',
+    'Suction Sample', 'Hand Search', 'Sieving', 'Grubbing', 'Direct Search', 'Light Trap', 'Transect Section', 'Parent sample',
     'Child sample', 'Timed Count', 'Timed Count Count', 'TreeInitialRegistration',
     'TreeVisit', 'Garden Bird Survey count', 'Visit', 'Seasearch buddy pair',
     'Seasearch habitat', 'Grid square', 'MV Light', 'Actinic Light',

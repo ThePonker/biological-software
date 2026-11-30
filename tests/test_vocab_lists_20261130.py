@@ -16,7 +16,10 @@ def test_stage_and_method_lists_are_one_object():
 
 def test_the_lists_keep_observatums_spellings():
     assert "Pitfall Trap" in vocab.SAMPLE_METHOD_OPTIONS and "Net" in vocab.SAMPLE_METHOD_OPTIONS
-    assert "Flight Interception Trap" in vocab.SAMPLE_METHOD_OPTIONS
+    for m in ("Flight Interception Trap", "Malaise Trap", "Water Trap", "Yellow Pan Trap", "Suction Sample",
+              "Hand Search", "Sieving", "Grubbing", "Direct Search"):
+        assert m in vocab.SAMPLE_METHOD_OPTIONS
+    assert len(set(vocab.SAMPLE_METHOD_OPTIONS)) == len(vocab.SAMPLE_METHOD_OPTIONS)
     assert "Pitfall trap" not in vocab.SAMPLE_METHOD_OPTIONS
     assert "Sweep net" not in vocab.SAMPLE_METHOD_OPTIONS
     assert vocab.STAGE_OPTIONS[:2] == ["", "Adult"]
