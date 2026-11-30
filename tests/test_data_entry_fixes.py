@@ -77,7 +77,10 @@ def test_precommit_flags_dates_recorder_and_vc():
             _row(species_name="", date="rubbish")]                  # no species: only that is said
     assert precommit_issues(rows) == {"unreadable date": [2], "future date": [3],
                                       "no recorder": [4], "no VC": [5],
-                                      "no species (stays in Data Entry)": [6]}
+                                      "no species (stays in Data Entry)": [6],
+                                      # F121 (30 Nov 2026): "Sweep" and m / f / x / y are not on the lists
+                                      "method not on its list": [1, 3, 4, 5],
+                                      "sex not on its list": [3, 4, 5]}
 
 
 def test_kwargs_take_date_type_and_uksi_taxonomy():

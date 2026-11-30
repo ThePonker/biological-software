@@ -64,6 +64,22 @@ Trap, Water Trap, Yellow Pan Trap, Suction Sample, Hand Search, Sieving, Grubbin
   species accounts print the method in lower case and leave out Unknown / Other; Observatum's Method
   filter and Data Entry's double check ignore case.
 
+**Evening, 30 Nov (built, Wil's tests: 176 named + full suite 2,837 passed; reference check ALL MATCH):**
+- Spiders (Araneae) default to "In alcohol" in Make specimens.
+- F121 (Check before commit lists Stage / Method / Sex not on its list), F128 (Discard keeps a part-
+  committed job "committed"; commit stamps in job notes), F129 (re-determining a record offers to update
+  its linked specimen) -- closed, see `06`. Independent review of F128/F129: no data-loss path.
+- **Coedely Park 2026 and Warwick 2026 frozen** in `scripts/reference_figures.json` (reports issued).
+  Coedely 307 / 7 / 104 as issued. Warwick 142 / 8 / 114: the report (sent 23 Nov) gives SQI 115, made
+  before the 24 Nov native rule removed one derived score (156 / 137 = 113.9; Pantheon Only always 114).
+- Read-only checks workbook `scripts\_oneoff\Checks_Hook_Scunthorpe_20261130.xlsx`: pre-commit checks
+  (Hook clean; Scunthorpe rows 26 "Netting", 280 and 406 "not recorded" to fix), the Hook hand-entered
+  specimens (none ticked Keep), fill-in sheets for both drafts, possible doubles with a verdict column,
+  and the F120 name list (suggested "Surname, I." forms; several-people and not-a-name entries marked).
+- `kept\_expired` (61 old automatic backups, ~8.4 GB): safe for Wil to empty by hand.
+- **Wil to decide:** specimen determiner on a re-determination (only when changed in the same edit, or
+  always); "Beating" (19 records) = "Beating tray"?; F120 names from the workbook; the doubles verdicts.
+
 **Field app:** the tidy-up list from the field-app chat is done; note for that chat is project doc
 `claude/84_Vocab_Tidy_For_Field_App_20261130.md` (the app should take its lists from `shared/vocab.py`).
 
@@ -113,10 +129,8 @@ entered Apr-Oct, 255 made since 24 Nov). **Hook:** 29 specimens were entered by 
 (ids 2912-2940, July visits); do not tick Keep on those rows, and link them to their records after Hook
 is committed.
 
-**Open, small:** F128 (Discard relabels a partly committed job); F129 (a re-determination after
-commit does not reach the linked specimen -- warn on edit?); `kept\_expired` grows ~140 MB per
-commit / make / delete (empty by hand); spider default preparation; F120 name spellings; F121
-Stage/Method/Sex check (lists now one, 30 Nov; the check itself not built); "Luff, Martin" (12 Scunthorpe rows) -> Luff, M.L.?; freeze Coedely, Warwick
+**Open, small:** `kept\_expired` grows ~140 MB per
+commit / make / delete (empty by hand); spider default preparation; F120 name spellings (list in the 30 Nov checks workbook); "Luff, Martin" (12 Scunthorpe rows) -> Luff, M.L.?; freeze Coedely, Warwick
 (and Coedely after recommit) in `reference_figures.json` once reports are issued.
 
 **Planned, not started:**

@@ -235,6 +235,11 @@ class ObservationDetailMixin:
                     # A re-determination: the record's linked photos follow (photos B5)
                     if old_species and updates.get('species_name') \
                             and updates['species_name'] != old_species:
+                        # its linked specimens: asked, and updated first so their photos follow too (F129)
+                        from .specimen_redet_prompt import offer
+                        new_det = updates.get('determiner')
+                        offer(self, conn, record_id, updates['species_name'],
+                              bool(new_det) and new_det != record.get('determiner'))
                         from shared.photo_files import follow_redet
                         follow_redet(str(paths.OBSERVATUM_DB), "observation", record_id,
                                      old_species, updates['species_name'])

@@ -185,7 +185,7 @@ def test_count_and_format():
 def _row(**kw):
     base = dict(species_name="Philanthus triangulum", species_tvk="NBNSYS0000012345",
                 date="2026-06-05", site_name="Elmley", grid_ref="TQ9368",
-                method="Sweep", trap_number="", sex="", stage="Adult",
+                method="Net", trap_number="", sex="", stage="Adult",      # on the list (F121)
                 recorder="Heeney, W.J.", vc_number=23)
     base.update(kw)
     return base
@@ -204,7 +204,7 @@ def test_precommit_issues_reports_grid_row_numbers():
         _row(date=""),                            # 5  not committable: ignored
         _row(sex=""),                             # 6  double of 1
         _row(sex="Female"),                       # 7  a sex split is not a double
-        _row(species_name="philanthus triangulum ", method="sweep"),   # 8  double of 1 (case, spaces)
+        _row(species_name="philanthus triangulum ", method="net"),     # 8  double of 1 (case, spaces)
     ]
     assert precommit_issues(rows) == {
         "no site": [2],
@@ -212,6 +212,7 @@ def test_precommit_issues_reports_grid_row_numbers():
         "no TVK": [3],
         "double": [(2, 1), (6, 1), (8, 1)],
         "no species (stays in Data Entry)": [4],
+        "method not on its list": [8],          # "net", not "Net" (F121, 30 Nov 2026)
     }
 
 

@@ -14,7 +14,7 @@ from DataEntry import csv_backup  # noqa: E402
 from DataEntry import staging_repo as repo  # noqa: E402
 
 ROW = dict(species_name="Philanthus triangulum", species_tvk="T1", date="2026-06-05",
-           site_name="Elmley", grid_ref="TQ9368", method="Sweep", stage="Adult",
+           site_name="Elmley", grid_ref="TQ9368", method="Net", stage="Adult",
            recorder="Heeney, W.J.", vc_number=15, vice_county="East Kent")
 
 

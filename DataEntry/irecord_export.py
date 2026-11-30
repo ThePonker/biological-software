@@ -161,8 +161,12 @@ def export_job(conn, job: Dict, filepath: str, uksi_path=None) -> Dict:
         accepted, tvk_check = set(), f"UKSI could not be read ({e}) -- TVKs left blank"
     n = write_irecord_csv(rows, filepath, accepted)
     today = date.today().isoformat()
+    # the export note goes first (entry_grid reads how the notes start); earlier notes, such as
+    # a commit stamp (F128), are kept after it
+    old_note = (job.get("notes") or "").strip()
+    stamp = f"Exported for iRecord {today}: {n} record(s) to {filepath}"
     fields = {"status": repo.AWAITING_IRECORD,
-              "notes": f"Exported for iRecord {today}: {n} record(s) to {filepath}"}
+              "notes": f"{stamp} | {old_note}" if old_note else stamp}
     name = job.get("name") or ""
     if repo.is_personal(job):
         name = f"{repo.PERSONAL_JOB_NAME} – exported {date_utils.to_display(today)}"

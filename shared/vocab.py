@@ -35,4 +35,14 @@ SAMPLE_METHOD_OPTIONS = [
     'Other method (add comment)'
 ]
 
-__all__ = ["SEX_OPTIONS", "SEX_CHOICES", "STAGE_OPTIONS", "SAMPLE_METHOD_OPTIONS"]
+_LISTS = {"stage": STAGE_OPTIONS, "method": SAMPLE_METHOD_OPTIONS, "sex": SEX_OPTIONS}
+
+
+def off_list(field: str, value) -> bool:
+    """True when a stage / method / sex value is filled in but not on its list (exact spelling;
+    F121, 30 Nov 2026). Blank is never off the list."""
+    v = "" if value is None else str(value)
+    return bool(v.strip()) and v not in _LISTS[field]
+
+
+__all__ = ["SEX_OPTIONS", "SEX_CHOICES", "STAGE_OPTIONS", "SAMPLE_METHOD_OPTIONS", "off_list"]

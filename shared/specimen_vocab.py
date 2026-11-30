@@ -19,6 +19,7 @@ PREP_BY_ORDER = {
     "diptera": "Pinned",
     "hymenoptera": "Pinned",
     "coleoptera": "Carded",
+    "araneae": "In alcohol",          # spiders (Wil, 30 Nov 2026)
 }
 
 

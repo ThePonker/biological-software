@@ -182,11 +182,15 @@ class GridExitsMixin:
                   "name and TVK differ": "a species name that is not the name of its TVK "
                                          "(the species was changed and the old TVK left)",
                   "no species (stays in Data Entry)": "something typed but no species "
-                                                      "(left in Data Entry; empty grid rows are cleared)"}
+                                                      "(left in Data Entry; empty grid rows are cleared)",
+                  "stage not on its list": "a Stage not spelt as on its list",
+                  "method not on its list": "a Method not spelt as on its list",
+                  "sex not on its list": "a Sex not spelt as on its list"}
         lines = []
         for key in ("unreadable date", "count of 0", "unreadable No.", "unreadable VC No.", "future date", "no site",
                     "no grid ref", "no VC",
-                    "no recorder", "no TVK", "name and TVK differ", "no species (stays in Data Entry)"):
+                    "no recorder", "no TVK", "name and TVK differ", "no species (stays in Data Entry)",
+                    "stage not on its list", "method not on its list", "sex not on its list"):
             if key in found:
                 v = found[key]
                 lines.append(f"\u2022 {len(v)} with {labels[key]}: rows {rows_text(v)}")

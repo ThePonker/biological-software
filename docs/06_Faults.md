@@ -213,28 +213,6 @@ wider:** recorder/determiner hold "Heeney, Wil" (about 20,300 values counted as 
 moves recorder filters, stats and what goes to iRecord. **Wil to decide** whether and how
 (one spelling per person, applied by a dry-run script).
 
-### F121. The pre-commit check does not look at Stage / Method values
-The F118 rows passed *Check before commit*: it checks dates, counts, site, grid ref, VC, recorder,
-species and doubles, but not that Stage, Method or Sex hold a value from their own list. Staging also
-holds case variants ("Pitfall Trap" 11, "Field Observation" 5, "not recorded" 2). *30 Nov:* the Stage,
-Method and Sex lists are now one (`shared/vocab.py`) and the existing spellings were tidied
-(`tidy_vocab_20261130.py`, `tidy_wrong_fields_20261130.py`). **Action:** a check that lists rows whose
-Stage / Method / Sex / Determiner is not on its list (small; not built).
-
-### F128. Discard relabels a partly committed job "discarded"
-*Found 28 Nov.* "Jukes Brum" (2 Oct) and "Jukes Dartford" (8 Oct) were committed in full, but the
-October commit left the spreadsheet's blank rows in staging (fixed since, F116), so each job stayed
-"active"; Discard job, pressed about 18 s later to clear them, labelled the job "discarded". The
-records were never affected. It can still happen when rows are held back on purpose ("To check")
-and the job is later discarded. **Action (idea, not agreed):** Discard leaves the status alone, or
-says "Committed (rest discarded)", once any of a job's records were committed.
-`reinstate_jukes_20261128.py` accepts "discarded" only with no staged rows and the whole batch present.
-
-### F129. A re-determination after commit does not reach the linked specimen
-*Found 25 Nov.* A record re-determined in Observation Data after commit keeps its specimen under the
-old name (specimens take the record's details only at commit). **Action:** review point -- warn on
-edit, or offer to update the linked specimen.
-
 ### F111. A pytest-xdist worker crash ("node down") in Claude's workspace
 Seen twice (Round 19 and Round 20 full runs, Linux offscreen, `-n 3`), not reproduced on Wil's PC (2,321
 and 2,340 passed). **Watch:** if it appears on the PC, run that file alone with `-p no:randomly -x`.
@@ -242,6 +220,26 @@ and 2,340 passed). **Watch:** if it appears on the PC, run that file alone with 
 ---
 
 ## Closed since 10 October
+
+### F121. The pre-commit check did not look at Stage / Method / Sex values -- CLOSED 30 Nov
+*Check before commit* now lists rows whose Stage, Method or Sex is filled in but not spelt as on its
+list in `shared/vocab.py` (`vocab.off_list`; warns, never blocks). The lists became one the same morning
+and existing spellings were tidied. Determiner is not checked (F120, name spellings, is separate).
+
+### F128. Discard relabelled a partly committed job "discarded" -- CLOSED 30 Nov
+Each commit that writes records now adds "Committed N on dd/mm/yyyy hh:mm" to the job's notes
+(`commit_service._note_on_job`; a failed note is reported, not a failed commit). Discard on a job with
+that stamp keeps it "committed" and adds "Discarded N staged row(s)". Jobs committed before 30 Nov carry
+no stamp, so a part-committed old job still becomes "discarded". The iRecord export now keeps earlier
+notes after its own. **Open edge:** a reinstate script must also remove the job's commit stamps (the
+next one will).
+
+### F129. A re-determination after commit did not reach the linked specimen -- CLOSED 30 Nov
+Changing a committed record's species in Observation Data now asks "Update the specimen too?" for its
+linked specimens with another name or TVK (`shared/specimen_redet.py`,
+`Observatum/src/views/observations/specimen_redet_prompt.py`). Yes copies the record's species and
+taxonomy (and its determiner only when the determiner was changed in the same edit -- Wil to confirm),
+before the photos follow. Independent review 30 Nov: no data-loss path; four points fixed.
 
 ### F130. "Mixed" counted as male -- CLOSED 30 Nov
 `shared/sex_summary.classify_sex` took any value starting "m" as male, so "Mixed" counted as a male in

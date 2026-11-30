@@ -292,7 +292,8 @@ def precommit_issues(rows, uksi_names: Optional[Dict[str, set]] = None) -> Dict[
     'no recorder', 'no TVK', 'name and TVK differ' (uksi_names, {tvk: UKSI's names for it},
     given: the TVK is UKSI's but the species name is not one of its names -- the species was
     changed and the TVK left from the old one; rows whose TVK UKSI does not hold are not judged),
-    and 'double' (each later copy of a repeated entry, with the
+    'stage / method / sex not on its list' (a value filled in but not spelt as on its list in
+    shared/vocab.py, F121), and 'double' (each later copy of a repeated entry, with the
     row it repeats), and 'to check (held back)' (rows marked To check, which commit leaves in
     staging on purpose and which are not checked for gaps), leaving out issues with no rows.
     """
@@ -300,7 +301,9 @@ def precommit_issues(rows, uksi_names: Optional[Dict[str, set]] = None) -> Dict[
     issues = {"unreadable date": [], "count of 0": [], "unreadable No.": [], "unreadable VC No.": [],
               "future date": [], "no site": [], "no grid ref": [],
               "no VC": [], "no recorder": [], "no TVK": [], "name and TVK differ": [], "double": [],
-              "to check (held back)": [], "no species (stays in Data Entry)": []}
+              "to check (held back)": [], "no species (stays in Data Entry)": [],
+              "stage not on its list": [], "method not on its list": [], "sex not on its list": []}
+    from shared.vocab import off_list
     seen = {}
     for n, row in enumerate(rows, start=1):
         why = _eligibility(row)
@@ -334,6 +337,9 @@ def precommit_issues(rows, uksi_names: Optional[Dict[str, set]] = None) -> Dict[
             known = uksi_names.get(str(row.get("species_tvk")).strip())
             if known and not _name_matches_tvk(row.get("species_name") or "", known):
                 issues["name and TVK differ"].append(n)
+        for field in ("stage", "method", "sex"):
+            if off_list(field, row.get(field)):
+                issues[f"{field} not on its list"].append(n)
         key = tuple(str(row.get(k) or "").strip().lower() for k in DOUBLE_KEY)
         if key in seen:
             issues["double"].append((n, seen[key]))
@@ -597,6 +603,11 @@ def commit_job(db, model, conn, job: Dict, embargo_until: Optional[str] = None,
                               "removable: grid row(s) " + ", ".join(
                                   str(position[i]) for i in kept_blank if i in position))
     remaining = repo.row_count(conn, job["id"])
+    if committed and not repo.is_personal(job):
+        try:            # the records are written: a failed note must not read as a failed commit
+            _note_on_job(conn, job, f"{COMMITTED_NOTE} {committed} on {datetime.now():%d/%m/%Y %H:%M}")
+        except Exception as e:  # noqa: BLE001
+            photo_problems.append(f"the job's note of this commit could not be saved ({e})")
     if remaining == 0 and not repo.is_personal(job):
         repo.update_job(conn, job["id"], status="committed")
     return {
@@ -675,10 +686,37 @@ def export_and_discard(conn, job: Dict, filepath: str, columns) -> int:
     return n
 
 
+COMMITTED_NOTE = "Committed"     # job note stamp, one per commit that wrote records (F128)
+
+
+def _note_on_job(conn, job: Dict, stamp: str) -> None:
+    """Add a stamp to the end of the job's notes (" | " between), keeping what is there first
+    (other code reads how the notes start: "Exported for iRecord", the test-copy note)."""
+    row = conn.execute("SELECT notes FROM entry_jobs WHERE id = ?", (job["id"],)).fetchone()
+    note = ((row[0] if row else job.get("notes")) or "").strip()
+    repo.update_job(conn, job["id"], notes=(note + " | " + stamp) if note else stamp)
+
+
+def has_committed(conn, job: Dict) -> bool:
+    """True once a commit has written any of this job's records (stamped from 30 Nov 2026)."""
+    row = conn.execute("SELECT notes FROM entry_jobs WHERE id = ?", (job["id"],)).fetchone()
+    note = (row[0] if row else job.get("notes")) or ""
+    import re
+    stamp = re.compile(rf"^{COMMITTED_NOTE} \d+ on \d{{2}}/\d{{2}}/\d{{4}}")
+    return any(stamp.match(part.strip()) for part in note.split("|"))
+
+
 def discard_job(conn, job: Dict) -> int:
-    """Delete the job's staging rows. Commercial/named jobs are marked discarded;
-    the canonical standing Personal job stays active."""
+    """Delete the job's staging rows. Commercial/named jobs are marked discarded -- unless some
+    of their records were already committed: then the job stays "committed" and its notes say
+    how many rows were discarded (F128, 30 Nov 2026). The standing Personal job stays active."""
+    from datetime import datetime
     n = _clear_rows(conn, job)
     if not repo.is_personal(job):
-        repo.update_job(conn, job["id"], status="discarded")
+        if has_committed(conn, job):
+            if n:
+                _note_on_job(conn, job, f"Discarded {n} staged row(s) on {datetime.now():%d/%m/%Y %H:%M}")
+            repo.update_job(conn, job["id"], status="committed")
+        else:
+            repo.update_job(conn, job["id"], status="discarded")
     return n
