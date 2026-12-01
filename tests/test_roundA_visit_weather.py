@@ -26,7 +26,9 @@ def db(tmp_path, monkeypatch):
 
 
 def row(d, temperature="", wind="", cloud="", notes=""):
-    return {"date": d, "temperature": temperature, "wind": wind, "cloud": cloud, "notes": notes}
+    out = {"date": d, **{f: "" for f in vw.FIELDS}}
+    out.update(temperature=temperature, wind=wind, cloud=cloud, notes=notes)
+    return out
 
 
 def test_round_trip_and_upsert(db):
@@ -92,9 +94,9 @@ def test_dialog_lists_dates_and_saves(db, qapp, monkeypatch):
     d = VisitWeatherDialog(_conn(), {"id": 1, "name": "J", "project": "Proj", "client": "Cl"})
     assert d.dates == ["2026-05-05", "2026-06-01", "2026-07-02"]
     assert [d.table.item(r, 0).text() for r in range(3)] == ["05/05/2026", "01/06/2026", "02/07/2026"]
-    assert d.table.item(0, 1).text() == "9 °C"
-    assert d.save_btn.isEnabled()
-    d.table.item(1, 2).setText("Beaufort 2")
+    assert d.table.item(0, 3).text() == "9 °C"          # Temp start
+    assert d.save_btn.isEnabled()                       # old shape still saves start-only
+    d.table.item(1, 5).setText("Beaufort 2")             # Wind start
     seen = {}
     monkeypatch.setattr(vw, "save_weather", lambda p, c, rows: seen.update(p=p, c=c, rows=rows))
     d._save()
@@ -120,23 +122,24 @@ def test_dialog_away_disables(db, qapp, monkeypatch):
     assert not d.save_btn.isEnabled() and "Away" in d.note.text()
 
 
-@pytest.mark.parametrize("col,typed,stored", [
-    (1, "30 - 32", "30–32 °C"), (1, "30-32 °C", "30–32 °C"), (1, "18C", "18 °C"),
-    (2, "1 - 2", "Beaufort 1–2"), (2, "Beaufort 3-4", "Beaufort 3–4"), (2, "beaufort 2", "Beaufort 2"),
-    (3, "1 - 3", "1–3 oktas"), (3, "2 - 6 Oktas", "2–6 oktas"), (3, "1", "1 okta"),
-    (1, "", ""), (4, "traps set 1 - 2", "traps set 1 - 2"),
+@pytest.mark.parametrize("kind,typed,stored", [
+    ("temperature", "30 - 32", "30–32 °C"), ("temperature", "30-32 °C", "30–32 °C"),
+    ("temperature", "18C", "18 °C"),
+    ("wind", "1 - 2", "Beaufort 1–2"), ("wind", "Beaufort 3-4", "Beaufort 3–4"),
+    ("wind", "beaufort 2", "Beaufort 2"),
+    ("cloud", "1 - 3", "1–3 oktas"), ("cloud", "2 - 6 Oktas", "2–6 oktas"), ("cloud", "1", "1 okta"),
+    ("temperature", "", ""), ("notes", "traps set 1 - 2", "traps set 1 - 2"),
 ])
-def test_unit_added(col, typed, stored):
-    from DataEntry.visit_weather_dialog import with_unit
-    assert with_unit(col, typed) == stored
-    assert with_unit(col, stored) == stored            # never added twice
+def test_unit_added(kind, typed, stored):
+    assert vw.with_unit(kind, typed) == stored
+    assert vw.with_unit(kind, stored) == stored            # never added twice
 
 
 def test_dialog_adds_unit_when_cell_left(db, qapp):
     from DataEntry.visit_weather_dialog import VisitWeatherDialog
     d = VisitWeatherDialog(_conn(), {"id": 1, "name": "J", "project": "Proj", "client": "Cl"})
-    d.table.item(0, 1).setText("30 - 32")
-    d.table.item(0, 2).setText("1 - 2")
-    d.table.item(0, 3).setText("1 - 3")
-    assert [d.table.item(0, c).text() for c in (1, 2, 3)] == [
+    d.table.item(0, 3).setText("30 - 32")
+    d.table.item(0, 5).setText("1 - 2")
+    d.table.item(0, 7).setText("1 - 3")
+    assert [d.table.item(0, c).text() for c in (3, 5, 7)] == [
         "30–32 °C", "Beaufort 1–2", "1–3 oktas"]

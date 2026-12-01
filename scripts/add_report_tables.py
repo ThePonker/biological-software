@@ -6,7 +6,8 @@
 observatum.db gets
     visit_weather          weather for each survey date of a project (typed in Data Entry):
                            temperature, wind, cloud as short text ("30-32 °C", "Beaufort 1-2",
-                           "1-3 oktas"), one row per project + client + date.
+                           "1-3 oktas"), one row per project + client + date; plus the
+                           end-of-visit temperature, wind and cloud and the start and end times.
 examen.db gets
     status_downgrades           species whose published status is out of date and likely to be
                                 downgraded on review (the [square brackets]), with a reason.
@@ -18,7 +19,9 @@ examen.db gets
 
 It also adds a missing COLUMN to a table already there (ALTER TABLE ... ADD COLUMN, only when
 missing): status_marked on both status tables, the status a mark was made against, '' on marks
-saved before it existed (shown as "status not recorded"; they still apply).
+saved before it existed (shown as "status not recorded"; they still apply); and on
+visit_weather temperature_end, wind_end, cloud_end, start_time, end_time ('' on rows saved before:
+the existing temperature, wind and cloud are the start-of-visit readings and are not changed).
 
 Only new, empty tables and new columns: no existing row or value is changed. Safe to run twice (a
 table or column already there is left alone). --apply backs up each database it changes first (conn.backup). Close Observatum,
@@ -52,6 +55,11 @@ OBSERVATUM_TABLES = {
         cloud TEXT NOT NULL DEFAULT '',
         notes TEXT NOT NULL DEFAULT '',
         updated_at TEXT,
+        temperature_end TEXT NOT NULL DEFAULT '',
+        wind_end TEXT NOT NULL DEFAULT '',
+        cloud_end TEXT NOT NULL DEFAULT '',
+        start_time TEXT NOT NULL DEFAULT '',
+        end_time TEXT NOT NULL DEFAULT '',
         UNIQUE(project_name, client, date))""",
 }
 
@@ -84,6 +92,10 @@ EXAMEN_TABLES = {
 
 
 # Columns added to tables that may already exist without them: {table: {column: definition}}.
+OBSERVATUM_COLUMNS = {
+    "visit_weather": {c: "TEXT NOT NULL DEFAULT ''" for c in
+                      ("temperature_end", "wind_end", "cloud_end", "start_time", "end_time")},
+}
 EXAMEN_COLUMNS = {
     "status_downgrades": {"status_marked": "TEXT NOT NULL DEFAULT ''"},
     "status_downgrade_overrides": {"status_marked": "TEXT NOT NULL DEFAULT ''"},
@@ -150,13 +162,19 @@ def _apply(db, wanted, todo, label, backup_dir, columns=None):
     dest = _backup(db, backup_dir)
     print(f"  {label}: backed up to {dest}")
     columns = columns or {}
-    conn = sqlite3.connect(db)
+    conn = sqlite3.connect(db, isolation_level=None)   # explicit BEGIN: all of it or none of it
     try:
-        with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
             for t in missing_tables(conn, wanted):
                 conn.execute(wanted[t])
             for table, col in missing_columns(conn, columns):   # after the tables: new ones have it
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {columns[table][col]}")
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            print(f"  {label}: failed -- nothing was changed in this database (the backup is above).")
+            raise
         left = missing_tables(conn, wanted) + missing_columns(conn, columns)
     finally:
         conn.close()
@@ -177,7 +195,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     print("\nReport tables (visit weather, status brackets, benchmark)")
     print("=" * 40)
-    jobs = [(a.observatum_db, OBSERVATUM_TABLES, "observatum.db", None),
+    jobs = [(a.observatum_db, OBSERVATUM_TABLES, "observatum.db", OBSERVATUM_COLUMNS),
             (a.examen_db, EXAMEN_TABLES, "examen.db", EXAMEN_COLUMNS)]
     plans = [(db, wanted, label, _plan(db, wanted, label, cols), cols)
              for db, wanted, label, cols in jobs]

@@ -14,6 +14,7 @@ import paths
 from Examen.report_model import plain
 from Examen.taxonomic_summary import SAPROXYLIC_LABEL, TOTAL_LABEL
 from Examen.workbook_export import UNCHECKED_NOTE, _survey_where
+from shared.visit_weather import start_end_text
 
 _ISO = re.compile(r"^(\d{4})-(\d{2})-(\d{2})")
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
@@ -73,12 +74,15 @@ def visit_dates(scope) -> list:
 
 
 def visit_table(scope, weather) -> list:
-    """Rows for Table 4.1: date, visit number, temperature, wind, cloud ('' where none)."""
+    """Rows for Table 4.1: date, visit number, temperature, wind, cloud ('' where none); each
+    weather cell is "start → end" when an end reading is held. Times are not shown."""
     out = []
     for d, v in visit_dates(scope):
         w = weather.get(d, {})
-        out.append([long_date(d), v, w.get("temperature", ""), w.get("wind", ""),
-                    w.get("cloud", "")])
+        out.append([long_date(d), v,
+                    start_end_text(w.get("temperature", ""), w.get("temperature_end", "")),
+                    start_end_text(w.get("wind", ""), w.get("wind_end", "")),
+                    start_end_text(w.get("cloud", ""), w.get("cloud_end", ""))])
     return out
 
 

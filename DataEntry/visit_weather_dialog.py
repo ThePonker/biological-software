@@ -3,11 +3,11 @@ weather typed as short text. Saved to visit_weather (shared/visit_weather.py), k
 job's project + client, for the report tools."""
 from __future__ import annotations
 
-import re
 import sqlite3
 from typing import Dict, List
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton,
     QStyledItemDelegate, QTableWidget, QTableWidgetItem, QVBoxLayout,
@@ -18,10 +18,17 @@ from shared import visit_weather as vw
 from shared.display_format import day_dmy
 from shared.text_sizes import font_css
 
-HEAD = ["Date", "Temperature", "Wind", "Cloud", "Notes"]
-HINTS = {1: "e.g. 16–19 °C", 2: "e.g. Beaufort 2–3", 3: "e.g. 3–6 oktas", 4: ""}
+# (header, field) for every column after Date: the order is written once, here.
+COLUMNS = [("Start time", "start_time"), ("End time", "end_time"),
+           ("Temp start", "temperature"), ("Temp end", "temperature_end"),
+           ("Wind start", "wind"), ("Wind end", "wind_end"),
+           ("Cloud start", "cloud"), ("Cloud end", "cloud_end"), ("Notes", "notes")]
+HEAD = ["Date"] + [h for h, _ in COLUMNS]
+FIELD_OF = {c: f for c, (_, f) in enumerate(COLUMNS, start=1)}
 MISSING_MSG = ("Weather can't be saved yet: run py -3.14 scripts\\add_report_tables.py --apply "
                "(close the apps first).")
+OLD_SHAPE_MSG = ("End-of-visit weather and times can't be saved yet: run "
+                 "py -3.14 scripts\\add_report_tables.py --apply (close the apps first).")
 AWAY_MSG = "Away machine (read-only copy): weather can't be saved here."
 
 
@@ -30,27 +37,6 @@ def job_project_client(job: Dict):
     under, the same as Examen's preview and the committed observations carry. The job's name
     stands in when it has no project, as in the preview."""
     return (job.get("project") or job.get("name") or ""), (job.get("client") or "")
-
-
-_RANGE = re.compile(r"(?<=\d)\s*[-\u2013]\s*(?=\d)")
-
-
-def with_unit(column: int, text: str) -> str:
-    """The cell as typed, with its unit added: 30 - 32 -> "30–32 °C", 1 - 2 -> "Beaufort 1–2",
-    1 - 3 -> "1–3 oktas". Number ranges take an en dash. A unit already there is not added again;
-    a blank cell stays blank; the Notes column is left as typed."""
-    s = (text or "").strip()
-    if not s or column not in (1, 2, 3):
-        return s
-    s = _RANGE.sub("\u2013", s)
-    if column == 1:
-        s = re.sub(r"\s*°?\s*C$", "", s, flags=re.I) if re.search(r"\d\s*°?\s*C$", s, re.I) else s
-        return f"{s} °C"
-    if column == 2:
-        s = re.sub(r"^beaufort\s*", "", s, flags=re.I)
-        return f"Beaufort {s}"
-    s = re.sub(r"\s*oktas?$", "", s, flags=re.I)
-    return f"{s} okta" if s in ("0", "1") else f"{s} oktas"
 
 
 def _dmy(iso: str) -> str:
@@ -63,7 +49,7 @@ class VisitWeatherDialog(QDialog):
         self._job = job
         self.project, self.client = job_project_client(job)
         self.setWindowTitle("Visits & weather")
-        self.resize(900, 480)
+        self.resize(1300, 480)
         self.setStyleSheet(theme.input_qss())
         v = QVBoxLayout(self)
         head = QLabel(f"<b>Project:</b> {self.project} &nbsp;&middot;&nbsp; "
@@ -88,15 +74,20 @@ class VisitWeatherDialog(QDialog):
         h.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         h.setStretchLastSection(True)
         self.table.setColumnWidth(0, 110)
-        for c in (1, 2, 3):
-            self.table.setColumnWidth(c, 170)
+        for c, f in FIELD_OF.items():
+            self.table.setColumnWidth(c, 90 if vw.KIND_OF[f] == "time" else 110)
+        self.new_ok = vw.new_columns_ready()
         for r, iso in enumerate(self.dates):
             it = QTableWidgetItem(_dmy(iso))
             it.setFlags(it.flags() & ~Qt.ItemFlag.ItemIsEditable)
             self.table.setItem(r, 0, it)
             w = saved.get(iso, {})
-            for c, f in enumerate(vw.FIELDS, start=1):
-                self.table.setItem(r, c, QTableWidgetItem(w.get(f, "")))
+            for c, f in FIELD_OF.items():
+                it = QTableWidgetItem(w.get(f, ""))
+                if f in vw.NEW_FIELDS and not self.new_ok:
+                    it.setFlags(it.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.table.setItem(r, c, it)
+                self._mark_time(it)
         self.table.setItemDelegate(_HintDelegate(self.table))
         self.table.itemChanged.connect(self._add_unit)
         v.addWidget(self.table, 1)
@@ -125,22 +116,50 @@ class VisitWeatherDialog(QDialog):
         elif not vw.table_ready():
             self.note.setText(MISSING_MSG)
             self.save_btn.setEnabled(False)
+        elif not self.new_ok:
+            self.note.setText(OLD_SHAPE_MSG)
         elif not self.dates:
             self.note.setText("No survey dates yet: this job has no dated rows.")
+        self._base_note = self.note.text()
+        self._refresh_note()
 
     def _add_unit(self, item):
-        """Add the unit as soon as a cell is left (tab or Enter)."""
-        new = with_unit(item.column(), item.text())
+        """Add the unit (or tidy the time) as soon as a cell is left (tab or Enter)."""
+        f = FIELD_OF.get(item.column())
+        if f is None:
+            return
+        new = vw.with_unit(vw.KIND_OF[f], item.text())
         if new != item.text():
             self.table.blockSignals(True)
             item.setText(new)
             self.table.blockSignals(False)
+        self._mark_time(item)
+        self._refresh_note()
+
+    def _mark_time(self, item):
+        """Flag a time that is not hh:mm (it is left as typed)."""
+        f = FIELD_OF.get(item.column())
+        if f is None or vw.KIND_OF[f] != "time":
+            return
+        bad = not vw.is_time_ok(item.text())
+        self.table.blockSignals(True)
+        item.setBackground(QColor(theme.GOLD_BG) if bad else QColor(Qt.GlobalColor.transparent))
+        item.setToolTip("Not a time (hh:mm, 24-hour)." if bad else "")
+        self.table.blockSignals(False)
+
+    def _refresh_note(self):
+        """The note line: the standing message, plus the dates whose time is not hh:mm."""
+        bad = sorted({_dmy(self.dates[r]) for r in range(len(self.dates))
+                      for c, f in FIELD_OF.items() if vw.KIND_OF[f] == "time"
+                      and self.table.item(r, c) and not vw.is_time_ok(self.table.item(r, c).text())})
+        warn = f"Time is not hh:mm on: {', '.join(bad)}." if bad else ""
+        self.note.setText(" ".join(x for x in (self._base_note, warn) if x))
 
     def rows(self) -> List[Dict]:
         out = []
         for r, iso in enumerate(self.dates):
             row = {"date": iso}
-            for c, f in enumerate(vw.FIELDS, start=1):
+            for c, f in FIELD_OF.items():
                 it = self.table.item(r, c)
                 row[f] = it.text() if it else ""
             out.append(row)
@@ -160,5 +179,5 @@ class _HintDelegate(QStyledItemDelegate):
     def createEditor(self, parent, option, index):
         ed = QStyledItemDelegate.createEditor(self, parent, option, index)
         if isinstance(ed, QLineEdit):
-            ed.setPlaceholderText(HINTS.get(index.column(), ""))
+            ed.setPlaceholderText(vw.HINTS.get(FIELD_OF.get(index.column(), ""), ""))
         return ed
