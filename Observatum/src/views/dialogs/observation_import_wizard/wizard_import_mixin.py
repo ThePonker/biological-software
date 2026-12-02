@@ -573,7 +573,14 @@ class WizardImportMixin:
         return row.record_type or 'Personal'
 
     def _get_commercial_field(self, import_mode, row, field_name: str, wizard_value):
-        """Get commercial field value based on import mode."""
+        """Get commercial field value based on import mode. Project and client are written
+        without leading or trailing spaces ("Derby " came in this way; Wil, 2 Dec 2026)."""
+        value = self._commercial_field_as_given(import_mode, row, field_name, wizard_value)
+        if isinstance(value, str) and field_name in ("project_name", "client"):
+            return value.strip()
+        return value
+
+    def _commercial_field_as_given(self, import_mode, row, field_name: str, wizard_value):
         from .validation_worker import ImportMode
         if import_mode == ImportMode.COMMERCIAL_UPLOAD:
             return wizard_value

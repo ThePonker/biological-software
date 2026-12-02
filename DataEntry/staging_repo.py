@@ -83,12 +83,18 @@ def ensure_personal_job(conn: sqlite3.Connection) -> int:
     return create_job(conn, PERSONAL_JOB_NAME, "Personal")
 
 
+def _trimmed(value: Optional[str]) -> Optional[str]:
+    """Project and client names are kept without leading or trailing spaces ("Derby " and
+    "Derby" were two surveys in Examen; Wil, 2 Dec 2026). Blank is None."""
+    return (str(value).strip() or None) if value is not None else None
+
+
 def create_job(conn: sqlite3.Connection, name: str, mode: str,
                client: Optional[str] = None, project: Optional[str] = None,
                commit: bool = True) -> int:
     cur = conn.execute(
         "INSERT INTO entry_jobs (name, mode, client, project) VALUES (?,?,?,?)",
-        (name.strip(), mode.strip() or "Personal", (client or None), (project or None)),
+        (name.strip(), mode.strip() or "Personal", _trimmed(client), _trimmed(project)),
     )
     if commit:
         conn.commit()
@@ -103,6 +109,9 @@ def get_job(conn: sqlite3.Connection, job_id: int) -> Optional[Dict]:
 def update_job(conn: sqlite3.Connection, job_id: int, commit: bool = True, **fields) -> None:
     allowed = {"name", "mode", "client", "project", "embargo_until", "status", "notes"}
     sets = {k: v for k, v in fields.items() if k in allowed}
+    for k in ("name", "client", "project"):
+        if k in sets:
+            sets[k] = _trimmed(sets[k]) if k != "name" else (sets[k] or "").strip()
     if not sets:
         return
     cols = ", ".join(f"{k}=?" for k in sets)
@@ -266,6 +275,14 @@ STAGING_EDITABLE = [
 ]
 
 
+def _tidy_trap(data: Dict) -> Dict:
+    """Trap written the standard way: "Fit 3" -> "FIT 3", "Pit 1" -> "Pitfall 1" (shared.vocab)."""
+    if data.get("trap_number"):
+        from shared.vocab import tidy_trap
+        data["trap_number"] = tidy_trap(data["trap_number"])
+    return data
+
+
 def has_keep_column(conn: sqlite3.Connection) -> bool:
     """Does entry_staging have keep_flag? (An older database lacks it until
     scripts/add_staging_check_columns.py --apply is run; a new table is made with it.)"""
@@ -295,7 +312,7 @@ def fetch_rows(conn: sqlite3.Connection, job_id: int) -> List[Dict]:
 
 def insert_row(conn: sqlite3.Connection, job_id: int, data: Optional[Dict] = None,
                commit: bool = True) -> int:
-    data = {k: v for k, v in (data or {}).items() if k in STAGING_EDITABLE}
+    data = _tidy_trap({k: v for k, v in (data or {}).items() if k in STAGING_EDITABLE})
     next_order = conn.execute(
         "SELECT COALESCE(MAX(row_order), 0) + 1 FROM entry_staging WHERE job_id=?", (job_id,)
     ).fetchone()[0]
@@ -309,7 +326,7 @@ def insert_row(conn: sqlite3.Connection, job_id: int, data: Optional[Dict] = Non
 
 
 def update_row(conn: sqlite3.Connection, row_id: int, data: Dict) -> None:
-    sets = {k: v for k, v in data.items() if k in STAGING_EDITABLE}
+    sets = _tidy_trap({k: v for k, v in data.items() if k in STAGING_EDITABLE})
     if not sets:
         return
     cols = ", ".join(f"{k}=?" for k in sets)

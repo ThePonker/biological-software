@@ -190,7 +190,8 @@ def test_review_fixes_vc_project_name_and_staged_guards(db, tmp_path):
     _spec(conn, 1)
     conn.execute("UPDATE specimens SET vice_county='Oxfordshire', vc_number=23")
     jid = sr.find_or_make_job(conn, "Commercial", "Derby", {"project_name": "Derby ", "client": "C"}, "2025")
-    assert repo.get_job(conn, jid)["project"] == "Derby "
+    # names are trimmed since 2 Dec 2026 (the survey's records were trimmed the same day)
+    assert repo.get_job(conn, jid)["project"] == "Derby"
     rid = sr.stage(conn, jid, [1])
     row = repo.fetch_rows(conn, jid)[0]
     assert (row["id"], row["vice_county"], row["vc_number"]) == (rid, "Oxfordshire", 23)

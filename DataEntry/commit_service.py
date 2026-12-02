@@ -137,8 +137,8 @@ def build_kwargs_from_row(row: Dict, job: Dict, embargo_until: Optional[str] = N
         "method": row.get("method") or None,
         "comment": (row.get("comment") or "").strip() or None,
         "record_type": mode,
-        "project_name": (job.get("project") or None) if is_commercial else None,
-        "client": (job.get("client") or None) if is_commercial else None,
+        "project_name": ((job.get("project") or "").strip() or None) if is_commercial else None,
+        "client": ((job.get("client") or "").strip() or None) if is_commercial else None,
         "embargo_until": (embargo_until or None) if is_commercial else None,
         # The iRecord export excludes a record only when embargo_status is 'Active' AND
         # embargo_until is in the future: both are written in the one create (R12 M1)

@@ -50,8 +50,8 @@ def find_or_make_job(conn, kind: str, project: str = "", terms: Optional[Dict] =
     if row:
         return row[0]
     t = terms or {}
-    # the project name exactly as the survey's records store it ('Derby ' with its space), so
-    # the new records join that survey in Examen and the reports (review 14 Oct 2026)
+    # the project name exactly as the survey's records store it, so the new records join that
+    # survey in Examen and the reports (review 14 Oct 2026; names trimmed since 2 Dec 2026)
     stored = t.get("project_name") or project
     jid = repo.create_job(conn, name, mode, client=t.get("client") if mode == "Commercial" else None,
                           project=stored if mode == "Commercial" else None, commit=False)

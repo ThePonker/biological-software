@@ -746,6 +746,9 @@ class StagingTableModel(QAbstractTableModel):
         elif key == "date":
             from DataEntry import date_utils
             newv = (date_utils.normalise(str(value).strip()) or None)
+        elif key == "trap_number":
+            from shared.vocab import tidy_trap
+            newv = (tidy_trap(str(value).strip()) or None)
         else:
             newv = (str(value).strip() or None)
 

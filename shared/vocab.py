@@ -9,13 +9,16 @@ records came to say "Pitfall trap" beside Observatum's "Pitfall Trap". One list 
 """
 from __future__ import annotations
 
+import re
+
 SEX_OPTIONS = ["Female", "Male", "Mixed", "Not recorded"]
 SEX_CHOICES = [""] + SEX_OPTIONS        # for drop-downs that allow leaving it blank
 
-# iRecord Stage/Life stage termlist
+# iRecord Stage/Life stage termlist ('Pre-adult' and 'Mine', both used in iRecord's own records,
+# added 2 Dec 2026, Wil; 'Mine' sits beside 'Leaf-mine', both kept)
 STAGE_OPTIONS = [
-    '', 'Adult', 'Teneral', 'Pupa', 'Larva', 'Immature', 'Nymph',
-    'Larval web', 'Larval case', 'Leaf-mine', 'Egg', 'Other',
+    '', 'Adult', 'Teneral', 'Pupa', 'Larva', 'Immature', 'Pre-adult', 'Nymph',
+    'Larval web', 'Larval case', 'Leaf-mine', 'Mine', 'Egg', 'Other',
     'Exuvia', 'Flowering', 'Fruiting', 'Gall', 'Not recorded',
     'Spawn', 'Vegetative', 'Juvenile', 'Tadpole', 'Nest',
     'Mature', 'Seedling'
@@ -45,4 +48,21 @@ def off_list(field: str, value) -> bool:
     return bool(v.strip()) and v not in _LISTS[field]
 
 
-__all__ = ["SEX_OPTIONS", "SEX_CHOICES", "STAGE_OPTIONS", "SAMPLE_METHOD_OPTIONS", "off_list"]
+# Trap names: the short forms are "FIT n" and "Pitfall n" (Wil, 1 Dec 2026). Older entries say
+# "Fit 3" and "Pit 1"; Data Entry writes them the standard way as they are typed or pasted.
+_TRAP_SHORT = {"fit": "FIT", "pit": "Pitfall", "pitfall": "Pitfall"}
+_TRAP_RE = re.compile(r"^\s*(fit|pit|pitfall)\s*(\d+[a-z]?)\s*$", re.IGNORECASE)
+
+
+def tidy_trap(value):
+    """'Fit 3' / 'fit3' -> 'FIT 3'; 'Pit 1' / 'pitfall 1' -> 'Pitfall 1'. Anything else (an own
+    name such as 'P4 Pit 3', blank, None) comes back as it was given."""
+    if value is None:
+        return None
+    m = _TRAP_RE.match(str(value))
+    if not m:
+        return value
+    return f"{_TRAP_SHORT[m.group(1).lower()]} {m.group(2)}"
+
+
+__all__ = ["SEX_OPTIONS", "SEX_CHOICES", "STAGE_OPTIONS", "SAMPLE_METHOD_OPTIONS", "off_list", "tidy_trap"]
