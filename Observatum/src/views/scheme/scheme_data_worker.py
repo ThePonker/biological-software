@@ -89,8 +89,10 @@ class SchemeDataWorker(QThread):
                     query += " AND subfamily = ? COLLATE NOCASE"
                     params.append(filters['subfamily'])
                 if filters.get('recorder'):
-                    query += " AND recorder LIKE ?"
-                    params.append(f"%{filters['recorder']}%")
+                    from shared.people import People    # every spelling of the person (when the list exists)
+                    clause, rec_params = People.load(conn).recorder_sql("recorder", filters['recorder'])
+                    query += f" AND {clause}"
+                    params.extend(rec_params)
                 # Source = how the record came in (iRecord / NBN Atlas import): the stored
                 # source is a dataset name, so "= 'irecord'" matched nothing (SRCH8)
                 source = filters.get('source')

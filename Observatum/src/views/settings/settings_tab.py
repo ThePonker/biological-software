@@ -8,6 +8,7 @@ from .general_panel import GeneralSettingsPanel
 from .database_panel import DatabaseSettingsPanel
 from .export_panel import ExportSettingsPanel
 from .counting_panel import SpeciesCountingPanel
+from .people_panel import PeoplePanel
 
 
 class SettingsTab(QWidget):
@@ -118,6 +119,11 @@ class SettingsTab(QWidget):
 
         self.counting_panel = SpeciesCountingPanel()      # Species counting (backlog A)
         self.panel_stack.addWidget(self.counting_panel)
+        yield
+
+        main_db = getattr(self._db_manager, 'main_db_path', None)    # People list (stage 1)
+        self.people_panel = PeoplePanel(main_db)
+        self.panel_stack.addWidget(self.people_panel)
     
     def _connect_signals(self):
         self.sidebar.section_changed.connect(self._on_panel_selected)
@@ -129,6 +135,7 @@ class SettingsTab(QWidget):
             'database': 1,
             'export': 2,
             'counting': 3,
+            'people': 4,
         }.get(panel, 0)
         self.panel_stack.setCurrentIndex(idx)
     
@@ -143,6 +150,7 @@ class SettingsTab(QWidget):
             self.database_panel.refresh()
             self.export_panel.load_settings()
             self.counting_panel.load_settings()
+            self.people_panel.load_settings()
         except Exception as e:
             print(f"Error initializing settings: {e}")
     

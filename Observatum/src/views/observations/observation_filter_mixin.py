@@ -275,9 +275,11 @@ class ObservationFilterMixin:
 
         # Recorder filter
         if filters.get('recorder'):
-            search = filters['recorder'].lower()
-            result = [o for o in result if
-                      search in self._get_attr(o, 'recorder', '').lower()]
+            from shared.people import People    # loaded once for the whole filter, not per row
+            people = (People.load_with(lambda q, p=(): self._obs_repo._execute(q, p))
+                      if getattr(self, '_obs_repo', None) else People())
+            matches = people.recorder_filter(filters['recorder'])
+            result = [o for o in result if matches(self._get_attr(o, 'recorder', ''))]
 
         # Reference filter (contains, ignoring case)
         if filters.get('data_reference') and self._reference_available():

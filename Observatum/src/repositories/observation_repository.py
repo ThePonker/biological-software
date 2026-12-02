@@ -172,8 +172,12 @@ class ObservationRepository(BaseRepository):
             params.append(f"%{filters.site_name}%")
         
         if filters.recorder:
-            conditions.append("recorder LIKE ?")
-            params.append(f"%{filters.recorder}%")
+            # also every other spelling of the same person, when the People list exists
+            from shared.people import People
+            clause, rec_params = People.load_with(lambda q, p=(): self._execute(q, p)).recorder_sql(
+                "recorder", filters.recorder)
+            conditions.append(clause)
+            params.extend(rec_params)
         
         if filters.data_reference and self._has_data_reference():
             from shared.data_reference import like_clause

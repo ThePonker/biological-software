@@ -591,12 +591,12 @@ class RecordDetailDialog(QDialog):
         # Recorder
         recorder = self.record.get('recorder', '')
         if recorder:
-            self._add_label_value_row(layout, "Recorder", recorder)
+            self._person_row(layout, "Recorder", recorder)
         
         # Determiner
         determiner = self.record.get('determiner', '')
         if determiner and determiner != recorder:
-            self._add_label_value_row(layout, "Determiner", determiner)
+            self._person_row(layout, "Determiner", determiner)
         
         # Method
         method = self.record.get('method', '')
@@ -857,6 +857,11 @@ class RecordDetailDialog(QDialog):
         row.addStretch()
         layout.addLayout(row)
     
+    def _person_row(self, layout, label: str, stored: str):
+        """Recorder / determiner by the People list (one copy: person_row.py)."""
+        from .person_row import add_person_row
+        add_person_row(self, layout, label, stored)
+
     def update_profile(self, profile_text: str):
         """Called by the host after the editor saves: reload the accounts panel."""
         self.profile_text = profile_text
