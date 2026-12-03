@@ -642,7 +642,9 @@ class CommercialReportsDashboard(QScrollArea):
         clash = pr.plan(ro, new_p, new_c)
         ro.close()
         label = {"observations": "own records", "contributed_observations": "contributed records",
-                 "entry_jobs": "Data Entry job(s)"}
+                 "entry_jobs": "Data Entry job(s)", "visit_weather": "visit weather row(s)",
+                 "benchmark_choices": "benchmark choice(s)",
+                 "status_downgrade_overrides": "status-mark override(s)"}
         lines = [f"  {before[t]:,} {label[t]}" for t in before if before[t]]
         msg = (f"Change\n  {old_p or '(no project)'}" + (f"  \u2014  {old_c}" if old_c else "")
                + f"\nto\n  {new_p}" + (f"  \u2014  {new_c}" if new_c else "  (no client)")
@@ -664,16 +666,28 @@ class CommercialReportsDashboard(QScrollArea):
             return
         try:
             from shared.backup_service import backup_main_only
-            if not backup_main_only("pre-project-rename"):
+            from shared.backup_service import backup_databases
+            if not backup_main_only("pre-project-rename") or not backup_databases(
+                    ("EXAMEN_DB",), "pre-project-rename", keep=True):
                 QMessageBox.warning(self, "Edit project", "The backup failed, so nothing was changed.")
                 return
         except Exception as e:
             QMessageBox.warning(self, "Edit project", f"Backup unavailable, so nothing was changed.\n{e}")
             return
         try:
+            import paths
             conn = sqlite3.connect(path)
-            done = pr.rename(conn, (old_p, old_c), (new_p, new_c))
-            conn.close()
+            ex = sqlite3.connect(str(paths.EXAMEN_DB)) if paths.EXAMEN_DB.exists() else None
+            try:
+                done = pr.rename(conn, (old_p, old_c), (new_p, new_c), examen_conn=ex)
+            finally:
+                conn.close()
+                if ex is not None:
+                    ex.close()
+        except pr.PartialRename as e:
+            self.refresh()
+            QMessageBox.warning(self, "Edit project", str(e))
+            return
         except (sqlite3.Error, ValueError) as e:
             QMessageBox.warning(self, "Edit project", f"Nothing was changed:\n{e}")
             return
@@ -727,7 +741,8 @@ class CommercialReportsDashboard(QScrollArea):
             self,
             "Release Embargo",
             f"Mark the {n:,} embargoed records of '{label}' ({client or 'no client'}, {year}) "
-            f"as Released \u2014 cleared for upload to iRecord?"
+            f"as Released \u2014 cleared for upload to iRecord? (Species on the Sensitive "
+            f"species list stay held back.)"
             + (f"\n\n({live_n:,} of them are still under embargo until {dmy(live_until)}.)"
                if live_n else ""),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,

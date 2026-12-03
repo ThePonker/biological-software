@@ -45,12 +45,19 @@ for _m in ("import_status_review", "load_workbook_to_staging"):
                  "Nothing written.")
 from import_status_review import resolve                      # one matcher
 from load_workbook_to_staging import normalise_date, resolve_vc  # one date rule, one VC rule
+from shared.osgb import gridref_to_en  # noqa: E402
+
+
+def grid_size(grid):
+    """The square's size in metres from the suite's one grid reader (tetrads 2000), or None."""
+    p = gridref_to_en(grid) if grid else None
+    return p[2] if p else None
 
 import openpyxl
 
 BACKUP_DIR = r"C:\BiologicalSoftware_Backups\reference"
 DEFAULT_METHODS = {"swept": "Net", "sweeping": "Net", "beaten": "Beating tray",
-                   "beating": "Beating tray", "incidental": "Field observation"}
+                   "beating": "Beating tray", "incidental": "Field Observation"}   # list spelling (30 Nov)
 HEADINGS = {
     "species":    ("species", "taxon", "scientific"),
     "date":       ("date",),
@@ -87,6 +94,11 @@ ap.add_argument("--replace", action="store_true", help="remove an earlier import
 ap.add_argument("--apply", action="store_true")
 a = ap.parse_args()
 
+# project / client trimmed the one way (shared/project_names, 2 Dec 2026: "Derby " split a survey)
+from shared.project_names import tidy_name  # noqa: E402
+from shared.vocab import off_list, standard  # noqa: E402
+a.project = tidy_name(a.project)
+a.client = tidy_name(a.client)
 methods = dict(DEFAULT_METHODS)
 for m in a.method:
     k, _, v = m.partition("=")
@@ -163,12 +175,14 @@ for n, row in enumerate(it, start=2):
         "species_name": sci, "species_tvk": tvk, "common_name": cn[0] if cn else None,
         "order_name": order, "family": family, "taxon_rank": rank[0] if rank else None,
         "date": d, "grid_ref": grid,
-        "grid_precision": {2: 10000, 4: 1000, 6: 100, 8: 10, 10: 1}.get(len(grid) - 2) if grid else None,
+        "grid_precision": grid_size(grid),                   # the suite's grid reader (osgb)
         "vice_county": vcname, "vc_number": vcn,
         "site_name": a.site or get(row, "site"),
         "recorder": get(row, "recorder") or a.contributor, "determiner": det,
-        "sex": get(row, "sex"), "stage": get(row, "stage") or a.stage, "quantity": qty,
-        "method": methods.get(raw_method.lower(), raw_method or None),
+        # sex, stage and method in the shared lists' spelling ('adult' -> 'Adult'; Round D)
+        "sex": standard("sex", get(row, "sex")) or None,
+        "stage": standard("stage", get(row, "stage") or a.stage) or None, "quantity": qty,
+        "method": standard("method", methods.get(raw_method.lower(), raw_method)) or None,
         "comment": get(row, "comment"),
         "record_type": "Commercial", "project_name": a.project, "client": a.client,
         "contributor": a.contributor, "source_file": src_file,
@@ -185,6 +199,10 @@ print(f"  grid refs: {dict(Counter(r['grid_ref'] for r in records))}")
 print(f"  vice-county: {dict(Counter((r['vc_number'], r['vice_county']) for r in records))}")
 print(f"  site: {dict(Counter(r['site_name'] for r in records))}   "
       f"stage: {dict(Counter(r['stage'] for r in records))}")
+off = Counter(f"{f} '{r[f]}'" for r in records for f in ("sex", "stage", "method")
+              if off_list(f, r[f]))
+if off:
+    print(f"  ! not on the shared lists (stored as given): {dict(off)}")
 print(f"  recorder / determiner: "
       f"{dict(Counter((r['recorder'], r['determiner']) for r in records))}")
 if unmatched:

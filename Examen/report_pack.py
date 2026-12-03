@@ -224,17 +224,21 @@ def export_report_pack(result, detail, project, path, jurisdiction="England",
     site = getattr(detail, "site", None)
     year = scope[2]
     doc.add_heading(f"{scope[0]}{f' — {year}' if year else ''}", level=0)
+    names = T.surveyors(scope)
+    if names:
+        doc.add_paragraph(f"Surveyors: {', '.join(names)}")
     _note(doc, "Results tables and species accounts")
     if basis.get("Preview"):
         _note(doc, plain(basis["Preview"]))
     if pooled:
         _note(doc, f"Survey scope: {plain(basis.get('Survey scope', 'all years pooled'))}.")
 
-    weather = (visit_weather.weather_for(scope[0], scope[1])
+    weather = (visit_weather.weather_rows(scope[0], scope[1])
                if visit_weather.table_ready() else {})
-    _tables_section(doc, "Survey visits", "Table 4.1 Survey visits",
-                    ["Date", "Visit", "Temperature", "Wind", "Cloud"], T.visit_table(scope, weather),
-                    [4, 1.8, 3.4, 3.4, 3.4], "No survey dates are held.")
+    visits = T.visit_table(scope, weather)
+    v_heads, v_widths = T.visit_heads(visits)
+    _tables_section(doc, "Survey visits", "Table 4.1 Survey visits", v_heads, visits,
+                    v_widths, "No survey dates are held.")
     _tables_section(doc, "Species recorded by group",
                     "Table 5.1 Species recorded by group (Key Species in brackets)",
                     ["Group", "Species (Key Species)"], T.group_table(rep), [10, 6],
@@ -247,20 +251,29 @@ def export_report_pack(result, detail, project, path, jurisdiction="England",
     if key["rows"]:
         _caption(doc, "Table 5.2 Key Species")
         i = {c: KEY_TABLE.index(c) for c in KEY_TABLE}
-        rows = [[r[i["Species"]], r[i["Common name"]],
+        rows = [[r[i["Species"]], r[i["Common name"]], plain(r[i["Tier"]]),
                  " / ".join(x for x in (plain(r[i["Order"]]), plain(r[i["Family"]])) if x),
                  r[i["Conservation status"]], r[i["SQS"]]] for r in key["rows"]]
-        _table(doc, ["Species", "Common name", "Order / family", "Conservation status", "SQS"],
-               rows, _fit([4.1, 3.0, 3.1, 3.6, 2.2]), italic_cols={0})
+        _table(doc, ["Species", "Common name", "Tier", "Order / family", "Conservation status",
+                     "SQS"], rows, _fit([3.7, 2.7, 1.8, 2.8, 3.3, 1.7]), italic_cols={0})
     doc.add_paragraph(T.key_sentence(rep))
 
     _heading(doc, "Species accounts")
     if not key["accounts"]:
         doc.add_paragraph("No Key Species recorded.")
     tvk_of = _key_tvks(result)
-    recs = T.records_by_tvk({tvk_of.get(a["species"]) for a in key["accounts"]}, scope)
+    recs = T.records_by_tvk({tvk_of.get(a["species"]) for a in key["accounts"]}, scope,
+                            getattr(result, "merged_tvks", None))
     for acc in key["accounts"]:
         _account(doc, acc, recs.get(tvk_of.get(acc["species"]), ""))
+
+    juris = getattr(result, "jurisdiction", "") or getattr(detail, "jurisdiction", "") or "England"
+    spi = T.spi_rows(key["rows"], {c: KEY_TABLE.index(c) for c in KEY_TABLE}, juris)
+    pl_caption = T.priority_list(juris)[1]
+    pl_heading = pl_caption.split(" (")[0]
+    _tables_section(doc, pl_heading, pl_caption,
+                    ["Species", "Common name", "Status"], spi, [5, 4, 7],
+                    f"No {pl_heading} were recorded.", italic_cols={0})
 
     _tables_section(doc, "Broad biotopes", "Table 5.3 Broad biotopes",
                     ["Broad biotope", "Species", "Scoring species", "SQI", "% national pool"],
@@ -281,6 +294,12 @@ def export_report_pack(result, detail, project, path, jurisdiction="England",
         _table(doc, ["Species", "Common name", "Order", "Family", "Conservation status"],
                [[r[c] if c < len(r) else "" for c in cols] for r in ap["rows"]],
                _fit([4.6, 3.4, 2.4, 2.6, 3.0]), italic_cols={0})
+
+    defs = T.status_definition_rows(key["rows"], KEY_TABLE.index("Conservation status"))
+    if defs:
+        _heading(doc, "Appendix A Conservation status definitions")
+        _caption(doc, "Appendix A Conservation status definitions, for the codes in Table 5.2")
+        _table(doc, ["Code", "Meaning"], defs, _fit([4, 12]))
 
     line = _benchmark_line(rep, _mode_of(detail), scope[:3])
     if line:

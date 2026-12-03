@@ -22,6 +22,7 @@ class SettingsSidebar(QFrame):
         ('export', '📤 Export Settings'),
         ('counting', '🔢 Species counting'),
         ('people', '👥 People'),
+        ('sensitive', '🔒 Sensitive species'),
     ]
     
     def __init__(self, parent=None):

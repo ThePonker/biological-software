@@ -209,7 +209,7 @@ def test_irecord_export_leaves_out_irecord_sourced_records():
     ]
     keep, counts = ObservationExportMixin._irecord_export_filter(recs)
     assert [r["id"] for r in keep] == [3]
-    assert counts == {"from_irecord": 3, "never_upload": 1, "embargo": 1}
+    assert counts == {"from_irecord": 3, "never_upload": 1, "embargo": 1, "sensitive": 0}
 
 
 # ── Recording Scheme ────────────────────────────────────────────────────────

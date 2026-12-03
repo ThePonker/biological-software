@@ -192,7 +192,7 @@ def test_settings_has_no_sync_panel(qapp):  # noqa: F811
     from src.views.settings.settings_tab import SettingsTab
     from src.views.settings.sidebar import SettingsSidebar
     t = SettingsTab()
-    assert not hasattr(t, "sync_panel") and t.panel_stack.count() == 5
+    assert not hasattr(t, "sync_panel") and t.panel_stack.count() == 6
     assert "sync" not in [s for s, _ in SettingsSidebar.SECTIONS]
     t.sidebar.section_changed.emit("counting")
     assert t.panel_stack.currentWidget() is t.counting_panel

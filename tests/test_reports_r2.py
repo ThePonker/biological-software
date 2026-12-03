@@ -212,7 +212,7 @@ def test_tetrad_new_squares():
     assert r["B"]["new_h_all"] == set()
     assert r["B"]["new_t_all"] == ({"SP46Q"} - {obs_tetrad})
     assert r["C"]["new_h"] == set() and r["C"]["new_t"] == {"TL11A"}
-    assert res["vc_dropped"] == 4                       # the old parser reads no tetrad
+    assert res["vc_dropped"] == 0       # parse_grid_ref reads tetrads since Round D (3 Dec 2026)
 
 
 def test_tetrad_main_read_only(scheme_db, tmp_path, capsys):

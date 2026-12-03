@@ -804,7 +804,7 @@ class AddSpecimenDialog(QDialog):
         try:
             import sqlite3
             import paths
-            from ...utils.constants import INSECT_ORDER_POSITION
+            from shared.taxonomic_sort import compute_taxonomic_sort_key
 
             conn = sqlite3.connect(f"file:{paths.UKSI_DB}?mode=ro", uri=True)
             row = conn.execute(
@@ -816,8 +816,7 @@ class AddSpecimenDialog(QDialog):
 
             sort_code, superfamily = int(row[0]), row[1]
             order = (data.get('order_name') or '').strip()
-            position = INSECT_ORDER_POSITION.get(order, 99)
-            data['taxonomic_sort_key'] = position * 1000000 + sort_code
+            data['taxonomic_sort_key'] = compute_taxonomic_sort_key(order, sort_code)
             if superfamily and not data.get('superfamily'):
                 data['superfamily'] = superfamily
         except Exception as e:  # noqa: BLE001
@@ -859,14 +858,12 @@ class AddSpecimenDialog(QDialog):
         if getattr(self, 'field_record', None) is not None:
             data.update(self.field_record.changes())
 
-        # Add vice county if available
-        if self._vc_service and data['grid_ref']:
-            try:
-                vc_info = self._vc_service.get_vice_county(data['grid_ref'])
-                if vc_info:
-                    data['vice_county'] = vc_info.get('name')
-                    data['vc_number'] = vc_info.get('number')
-            except Exception:
-                pass
+        # Vice county from the grid ref by THE rule (shared/vc_rule): a cleared or unplaceable
+        # grid ref clears the VC (None is written); with no VC service a non-blank ref leaves it
+        from shared.vc_rule import vc_fields
+        vc = vc_fields(self._vc_service, data['grid_ref'])
+        if vc:
+            data['vc_number'] = vc['vc_number']
+            data['vice_county'] = vc['vice_county']
         
         return data

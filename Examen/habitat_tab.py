@@ -25,6 +25,7 @@ except ImportError:  # pragma: no cover
 from Examen.style import (BG, TEXT_HEADING, TEXT_MUTED,
     BORDER, SEPARATOR, MOSS_GREEN, AMBER)
 from shared.text_sizes import font_css, qfont
+from shared.rounding import ratio_half_up  # percentages round half up (3 Dec 2026)
 
 _ref_cache = {}  # Cached reference counts {type: {name: count}}
 
@@ -158,7 +159,7 @@ class HabitatTab(QWidget):
         for bio_name in sorted(result.biotope_counts.keys()):
             bio_count = result.biotope_counts.get(bio_name, 0)
             bio_total = bio_refs.get(bio_name, 0)
-            pct = round(bio_count / bio_total * 100, 1) if bio_total else 0
+            pct = ratio_half_up(bio_count, bio_total, 100, 1) if bio_total else 0
 
             bio_item = QTreeWidgetItem()
             bio_item.setText(0, bio_name)
@@ -169,7 +170,7 @@ class HabitatTab(QWidget):
             for hab_name in sorted(habs, key=lambda h: -habs[h]):
                 hab_count = habs[hab_name]
                 hab_total = hab_refs.get(hab_name, 0)
-                h_pct = round(hab_count / hab_total * 100, 1) if hab_total else 0
+                h_pct = ratio_half_up(hab_count, hab_total, 100, 1) if hab_total else 0
                 hab_item = QTreeWidgetItem()
                 hab_item.setText(0, hab_name)
                 self._fill(hab_item, hab_count,

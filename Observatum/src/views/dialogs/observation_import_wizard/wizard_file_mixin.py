@@ -95,6 +95,9 @@ PERSONAL_COLUMN_PATTERNS = {
     'certainty': ['certainty', 'confidence', 'recorder certainty'],
     'method': ['method', 'sample method', 'sampling method', 'technique'],
     'comment': ['comment', 'comments', 'notes', 'remarks'],
+    'sub_location': ['sub location', 'sub-location', '=sublocation', 'compartment'],
+    'trap_number': ['=trap', 'trap number', 'trap no', 'trap name'],
+    'visit_number': ['=visit', 'visit number', 'visit no'],
 }
 
 # Database fields for personal template mapping UI
@@ -111,6 +114,9 @@ PERSONAL_DB_FIELDS = [
     ('certainty', 'Certainty', False),
     ('method', 'Sample Method', False),
     ('comment', 'Comment', False),
+    ('sub_location', 'Sub-location (area within site)', False),
+    ('trap_number', 'Trap', False),
+    ('visit_number', 'Visit', False),
 ]
 
 

@@ -25,12 +25,12 @@ PREP_BY_ORDER = {
 
 # How the Insect Collection stores sex (Add Specimen's list). Records say "male", "Not recorded",
 # "mixed" and so on; a specimen is one individual, so only Male / Female carry over.
-_SEX = {"male": "Male", "m": "Male", "female": "Female", "f": "Female"}
-
-
 def specimen_sex(value: Optional[str]) -> Optional[str]:
-    """A record's sex as a specimen's: "Male", "Female", or None (not recorded, mixed, blank)."""
-    return _SEX.get((value or "").strip().lower())
+    """A record's sex as a specimen's: "Male", "Female", or None (not recorded, mixed, blank).
+    The suite's one reading of a sex value is shared/sex_summary.classify_sex (Round D,
+    3 Dec 2026: this had its own exact-word list)."""
+    from shared.sex_summary import classify_sex
+    return {"m": "Male", "f": "Female"}.get(classify_sex(value))
 
 
 def default_prep_for_order(order: Optional[str]) -> str:

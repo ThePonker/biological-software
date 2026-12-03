@@ -207,10 +207,10 @@ class OverviewTab(QWidget):
         # Saproxylic SQI and IEC (backlog E7): figures and thresholds side by side, no verdict
         try:
             try:
-                from Examen.saproxylic import assess, band_text
+                from Examen.saproxylic import assess, band_text, detail_taxa
             except ImportError:  # pragma: no cover
-                from saproxylic import assess, band_text
-            sap = assess(getattr(detail, "species_list", None) or [])
+                from saproxylic import assess, band_text, detail_taxa
+            sap = assess(detail_taxa(detail))
             if sap.n_scored:
                 self.sap_label.setText(
                     f"<b>Saproxylic SQI {sap.sqi:g}</b> from {sap.n_scored} listed species"

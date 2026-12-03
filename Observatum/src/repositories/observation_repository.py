@@ -167,9 +167,10 @@ class ObservationRepository(BaseRepository):
             conditions.append(clause)
             params.extend(sp_params)
         
-        if filters.site_name:
-            conditions.append("site_name LIKE ?")
-            params.append(f"%{filters.site_name}%")
+        if filters.site_name:      # also the area within the site and the trap (Round B)
+            cols = ["site_name"] + [c for c in ("sub_location", "trap_number") if self._has_column(c)]
+            conditions.append("(" + " OR ".join(f"{c} LIKE ?" for c in cols) + ")")
+            params.extend([f"%{filters.site_name}%"] * len(cols))
         
         if filters.recorder:
             # also every other spelling of the same person, when the People list exists
@@ -231,6 +232,17 @@ class ObservationRepository(BaseRepository):
         results = self._execute(query, tuple(params))
         return [self._row_to_observation(row) for row in results]
     
+    def _has_column(self, name: str) -> bool:
+        """True when observations has this column (read once per repository)."""
+        cols = getattr(self, "_obs_columns", None)
+        if cols is None:
+            try:
+                cols = {r[1] for r in self._execute("PRAGMA table_info(observations)")}
+            except Exception:
+                return False
+            self._obs_columns = cols
+        return name in cols
+
     def _has_data_reference(self) -> bool:
         """True once observations has the data_reference column (scripts/add_data_reference.py)."""
         if not getattr(self, "_data_reference_present", False):

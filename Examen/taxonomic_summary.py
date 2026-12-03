@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional
+from shared.rounding import ratio_half_up  # percentages round half up (3 Dec 2026)
 
 NO_ORDER = "(order not known)"
 SAPROXYLIC_LABEL = "All saproxylic beetles"
@@ -41,7 +42,7 @@ class TaxRow:
 
     @property
     def pct(self) -> Optional[float]:
-        return round(self.with_status / self.taxa * 100, 1) if self.taxa else None
+        return ratio_half_up(self.with_status, self.taxa, 100, 1) if self.taxa else None
 
     def cells(self) -> list:
         return [self.group, self.families, self.taxa, self.with_status,

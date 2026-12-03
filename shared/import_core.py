@@ -340,11 +340,10 @@ _TETRAD = re.compile(r"[A-Z]{2}\d\d[A-NP-Z]")
 def vc_for_grid_refs(vc_service, grid_refs: Iterable[str]) -> Dict[str, dict]:
     """The VC service's get_vc_batch, plus 2 km tetrads (SP46Q) -- IMP-13, 10 Oct 2026.
 
-    VCLookupService.parse_grid_ref reads only all-digit references, so a tetrad was an
-    'Invalid grid reference'. shared/osgb reads DINTY tetrads and the service's assess()
-    works from it, so tetrads are looked up that way here. The service itself is unchanged:
-    the maps that call parse_grid_ref would start drawing the 101 tetrad records already
-    held in the recording scheme, a change to map figures for Wil to decide."""
+    Tetrads were an 'Invalid grid reference' to the old VCLookupService.parse_grid_ref, so
+    they are looked up through the service's assess() here. Since Round D (3 Dec 2026)
+    parse_grid_ref reads them too (shared/osgb, Wil: tetrads on the maps); this branch is
+    kept as it gives the same answer."""
     refs = [r for r in dict.fromkeys(grid_refs) if r]
     tetrads = [r for r in refs if _TETRAD.fullmatch(str(r).upper().replace(" ", ""))]
     others = [r for r in refs if r not in tetrads]
@@ -468,10 +467,7 @@ def taxonomy_for_tvks(tvks: Iterable[str], uksi_path=None) -> Dict[str, dict]:
     own sort key -- a hand-picked specimen used to import with none (invisible in the
     collection sidebar) or with the previous species' key (filed in the wrong place).
     Raises on failure; the caller decides whether to import without."""
-    try:
-        from src.utils.constants import compute_taxonomic_sort_key
-    except ImportError:                                   # outside Observatum (tests, scripts)
-        from Observatum.src.utils.constants import compute_taxonomic_sort_key
+    from shared.taxonomic_sort import compute_taxonomic_sort_key
     if uksi_path is None:
         import paths
         uksi_path = paths.UKSI_DB

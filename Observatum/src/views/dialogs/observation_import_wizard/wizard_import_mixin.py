@@ -530,6 +530,10 @@ class WizardImportMixin:
             'superfamily': row.superfamily or None,
             'subfamily': row.subfamily or None,
             'taxonomic_sort_key': row.taxonomic_sort_key,
+            # survey columns (Round B, 3 Dec 2026); never written by an iRecord sync
+            'sub_location': getattr(row, 'sub_location', '') or None,
+            'trap_number': getattr(row, 'trap_number', '') or None,
+            'visit_number': getattr(row, 'visit_number', '') or None,
 
             # Sync fields (for iRecord imports)
             # Generate observatum_key for Personal Upload, use external_key for iRecord Sync
@@ -577,7 +581,8 @@ class WizardImportMixin:
         without leading or trailing spaces ("Derby " came in this way; Wil, 2 Dec 2026)."""
         value = self._commercial_field_as_given(import_mode, row, field_name, wizard_value)
         if isinstance(value, str) and field_name in ("project_name", "client"):
-            return value.strip()
+            from shared.project_names import tidy_name
+            return tidy_name(value) or ""
         return value
 
     def _commercial_field_as_given(self, import_mode, row, field_name: str, wizard_value):
@@ -614,14 +619,10 @@ class WizardImportMixin:
         return None
 
     def _get_never_upload(self, import_mode, row):
-        """Get never_upload_to_irecord based on import mode and embargo."""
-        from .validation_worker import ImportMode
-        embargo_enabled = hasattr(self, 'embargo_checkbox') and self.embargo_checkbox.isChecked()
-        if import_mode == ImportMode.COMMERCIAL_UPLOAD and embargo_enabled:
-            return 1
-        if import_mode == ImportMode.IRECORD_SYNC:
-            if self._is_commercial_import(import_mode) and self._is_new_irecord_record(row) and embargo_enabled:
-                return 1
+        """never_upload_to_irecord for a new record: the row's own value. An embargo no longer
+        sets it (2 Dec 2026): the embargo alone holds records back until Release. Sensitive
+        species are held back by shared/sensitive_species, and the explicit 'Never upload'
+        tick (applied to every row before this) still counts."""
         return row.never_upload_to_irecord
 
     def _generate_observatum_key_for_import(self, import_mode, external_key: str, row=None) -> str:

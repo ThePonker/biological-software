@@ -109,6 +109,8 @@ def test_converter_answers_are_unchanged(name):
         return
     if name in NOW_READ_BY_OSGB:
         canon = GOLD[NOW_READ_BY_OSGB[name]]
+        # an int instead of a string used to raise; since Round D (3 Dec 2026) it is read as no ref
+        differ = {k: v for k, v in differ.items() if not (v[0].startswith("EXC") and v[1] == "None")}
         assert all(old == "None" and canon[k] != "None" for k, (old, _new) in differ.items()), differ
         if name == "VCLookupService.parse_grid_ref":
             assert all(new == canon[k] for k, (_old, new) in differ.items()), differ

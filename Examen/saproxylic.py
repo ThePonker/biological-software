@@ -141,6 +141,17 @@ def match(tvk: str, name: str, lists=None) -> Optional[Entry]:
     return e
 
 
+def detail_taxa(detail) -> list:
+    """The taxa a saproxylic assessment reads: the survey's species, plus the genus-only names
+    the species count leaves out (shared.record_kinds.NOT_A_SPECIES), because the saproxylic
+    list scores some genera on purpose (Melanotus 1, Leiopus 2; review 3 Dec 2026)."""
+    from types import SimpleNamespace
+    out = list(getattr(detail, "species_list", None) or [])
+    above = getattr(getattr(detail, "analysis", None), "not_species", None) or {}
+    out += [SimpleNamespace(tvk=t, name=n) for t, n in above.items()]
+    return out
+
+
 def assess(species_list, lists=None, cfg: Optional[dict] = None) -> SapResult:
     """SQI and IEC for the species recorded (items with .tvk and .name)."""
     cfg = cfg or config()

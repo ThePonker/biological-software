@@ -24,13 +24,12 @@ says whether another VC is possible. Without vc_splits.db it falls back to vc_lo
 """
 
 import json
-import re
 import sqlite3
 import paths
 from pathlib import Path
 from typing import Optional, Tuple, Dict, Any, List
 from shared.db_open import connect_ro  # D9: reference data, read-only
-from shared.osgb import _square_origin, en_to_gridref as osgb_en_to_gridref
+from shared.osgb import en_to_gridref as osgb_en_to_gridref, gridref_to_en
 
 
 def _in_rings(x: float, y: float, rings) -> bool:
@@ -193,54 +192,17 @@ class VCLookupService:
     
     @classmethod
     def parse_grid_ref(cls, grid_ref: str) -> Optional[Tuple[int, int, int]]:
+        """(easting, northing, size in metres) of the square's south-west corner, or None.
+
+        The suite's one grid-reference reader, shared/osgb.gridref_to_en (Round D, 3 Dec 2026):
+        2 km tetrads (SP58A) are read too, so Add Specimen accepts them and the maps draw the
+        tetrad records (Wil, 2 Dec 2026). Any even number of digits, spaces allowed; the two
+        letters alone (a 100 km square) are not a place and stay None, as before.
         """
-        Parse a grid reference into easting, northing, and precision.
-        
-        Args:
-            grid_ref: OS Grid Reference (e.g., "SP580207", "SP58", "SP58020070")
-            
-        Returns:
-            Tuple of (easting, northing, precision_metres) or None if invalid
-        """
-        if not grid_ref:
+        if not grid_ref or not any(ch.isdigit() for ch in str(grid_ref)):
             return None
-        
-        # Clean up the grid ref
-        gr = grid_ref.upper().replace(" ", "")
-        
-        # Match pattern: 2 letters + even number of digits
-        match = re.match(r'^([A-Z]{2})(\d+)$', gr)
-        if not match:
-            return None
-        
-        letters = match.group(1)
-        digits = match.group(2)
-        
-        # Must have even number of digits
-        if len(digits) % 2 != 0:
-            return None
-        
-        # The 100km square: shared/osgb.py's grid-letter rule (the one in the suite)
-        origin = _square_origin(letters)
-        if origin is None:
-            return None
-        
-        e100, n100 = origin
-        
-        # Split digits into easting and northing parts
-        half = len(digits) // 2
-        e_digits = digits[:half]
-        n_digits = digits[half:]
-        
-        # Calculate precision
-        precision = 10 ** (5 - half)  # 10km, 1km, 100m, 10m, 1m
-        
-        # Calculate full easting and northing (in metres)
-        easting = e100 * 100000 + int(e_digits) * precision
-        northing = n100 * 100000 + int(n_digits) * precision
-        
-        return (easting, northing, precision)
-    
+        return gridref_to_en(grid_ref)
+
     @classmethod
     def get_1km_square(cls, grid_ref: str) -> Optional[str]:
         """

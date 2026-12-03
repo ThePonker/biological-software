@@ -17,11 +17,11 @@ from __future__ import annotations
 import sqlite3
 from typing import Optional
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QDate, Qt, Signal
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTableWidget,
     QTableWidgetItem, QHeaderView, QAbstractItemView, QDialog, QFormLayout,
-    QLineEdit, QComboBox, QDialogButtonBox, QMessageBox, QCheckBox, QCompleter,
+    QLineEdit, QComboBox, QDialogButtonBox, QMessageBox, QCheckBox, QCompleter, QDateEdit,
 )
 
 from DataEntry import theme
@@ -79,6 +79,39 @@ class NewJobDialog(QDialog):
         self.lbl_existing.setWordWrap(True)
         self.lbl_existing.setStyleSheet(f"color: {theme.MUTED}; font-size: {font_css('caption')};")
         form.addRow("", self.lbl_existing)
+        # Embargo (Edit details only): offered at commit as the default, saved there too
+        self.chk_embargo = QCheckBox("Embargo until")
+        self.dte_embargo = QDateEdit()
+        self.dte_embargo.setCalendarPopup(True)
+        self.dte_embargo.setDisplayFormat("dd/MM/yyyy")
+        self.dte_embargo.setDate(QDate.currentDate().addYears(2))
+        self.dte_embargo.setEnabled(False)
+        self.chk_embargo.toggled.connect(self.dte_embargo.setEnabled)
+        emb_row = QHBoxLayout()
+        emb_row.addWidget(self.chk_embargo)
+        emb_row.addWidget(self.dte_embargo)
+        emb_row.addStretch(1)
+        self.lbl_embargo = QLabel("Embargo")
+        self._emb_widgets = (self.lbl_embargo, self.chk_embargo, self.dte_embargo)
+        if job is not None:
+            form.addRow(self.lbl_embargo, emb_row)
+            cur = QDate.fromString(str(job.get("embargo_until") or "")[:10], "yyyy-MM-dd")
+            if cur.isValid():
+                self.dte_embargo.setDate(cur)
+                self.chk_embargo.setChecked(True)
+        # Job folder (Edit details only, once the database has the column; Round C): where the
+        # Excursio import keeps the export, the pot list and the trap and sample photos
+        self.txt_folder = None
+        if job is not None and "folder" in job:
+            self.txt_folder = QLineEdit(job.get("folder") or "")
+            self.txt_folder.setPlaceholderText("the job's folder (exports, pot list, field photos)")
+            browse = QPushButton("Choose\u2026")
+            browse.setStyleSheet(theme.button_secondary_qss())
+            browse.clicked.connect(self._choose_folder)
+            folder_row = QHBoxLayout()
+            folder_row.addWidget(self.txt_folder, 1)
+            folder_row.addWidget(browse)
+            form.addRow("Job folder", folder_row)
         self._set_commercial_visible(False)
 
         self.err = QLabel("")
@@ -102,6 +135,12 @@ class NewJobDialog(QDialog):
             note.setStyleSheet(f"color: {theme.MUTED}; font-size: {font_css('caption')};")
             form.insertRow(form.rowCount() - 2, "", note)
 
+    def _choose_folder(self):
+        from PySide6.QtWidgets import QFileDialog
+        d = QFileDialog.getExistingDirectory(self, "Job folder", self.txt_folder.text().strip())
+        if d:
+            self.txt_folder.setText(d)
+
     def _on_mode(self, mode: str):
         self._set_commercial_visible(mode == "Commercial")
 
@@ -109,6 +148,9 @@ class NewJobDialog(QDialog):
         for w in (self.lbl_client, self.txt_client, self.lbl_project, self.txt_project,
                   self.lbl_existing):
             w.setVisible(vis)
+        if self._job is not None:
+            for w in self._emb_widgets:
+                w.setVisible(vis)
 
     def _on_project(self, text: str):
         """An existing project fills its client (when it has only one) and says so."""
@@ -138,7 +180,7 @@ class NewJobDialog(QDialog):
     def values(self):
         mode = self.cmb_mode.currentText()
         commercial = mode == "Commercial"
-        return {
+        out = {
             "name": self.txt_name.text().strip(),
             "mode": mode,
             # snapped to an existing spelling when only case or spacing differs
@@ -147,6 +189,12 @@ class NewJobDialog(QDialog):
             "project": repo.canonical_name(self.txt_project.currentText(), self._project_names)
                        if commercial else None,
         }
+        if self._job is not None:       # Edit details: the embargo date, or none
+            out["embargo_until"] = (self.dte_embargo.date().toString("yyyy-MM-dd")
+                                    if commercial and self.chk_embargo.isChecked() else None)
+        if self.txt_folder is not None:
+            out["folder"] = self.txt_folder.text().strip() or None
+        return out
 
 
 class JobsListPage(QWidget):
@@ -156,6 +204,7 @@ class JobsListPage(QWidget):
         super().__init__(parent)
         self._conn = conn
         self.before_change = None   # safety copy before a delete: returns falsy on failure
+        self.commit_rows = None     # (job_id, ids) -> commit summary; for sensitive rows (iRecord return)
         self._build_ui()
         self.refresh()
 
@@ -345,10 +394,63 @@ class JobsListPage(QWidget):
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
         v = dlg.values()
+        old_job = repo.get_job(self._conn, job_id) or {}
+        if not self._move_weather_with(old_job, v):
+            return
         repo.update_job(self._conn, job_id, name=v["name"], mode=v["mode"],
-                        client=v["client"], project=v["project"])
+                        client=v["client"], project=v["project"],
+                        embargo_until=v["embargo_until"],
+                        **({"folder": v["folder"]} if "folder" in v else {}))
         self.refresh()
         self._select_job(job_id)
+
+    def _move_weather_with(self, job, v) -> bool:
+        """When Edit details changes a never-committed Commercial job's project or client, the
+        weather saved under the old names goes with it (review 3 Dec 2026: Hook's weather was left
+        under client "TBC"). Asked first; a clash with weather already saved under the new names
+        stops the edit. A job that has committed records keeps its weather where it is, as its
+        records keep their project and client. False = do not save the edit."""
+        old = ((job.get("project") or "").strip(), (job.get("client") or "").strip())
+        new = ((v.get("project") or "").strip(), (v.get("client") or "").strip())
+        if (job.get("mode") != "Commercial" or v.get("mode") != "Commercial" or old == new
+                or not new[0]):
+            return True
+        from DataEntry.commit_service import has_committed
+        from shared import project_rename as pr
+        try:
+            if has_committed(self._conn, job):
+                return True
+            n = self._conn.execute(
+                "SELECT COUNT(*) FROM visit_weather WHERE COALESCE(TRIM(project_name),'')=? "
+                "AND COALESCE(TRIM(client),'')=?", old).fetchone()[0]
+        except sqlite3.Error:
+            return True                        # no weather table: nothing to move
+        if not n:
+            return True
+        ask = QMessageBox.question(
+            self, "Weather saved for this job",
+            f"{n} day(s) of weather are saved under {old[0]} / {old[1] or '(no client)'}.\n\n"
+            f"Move them to {new[0]} / {new[1] or '(no client)'} with the job?")
+        if ask != QMessageBox.StandardButton.Yes:
+            return True
+        clash = pr.collisions(self._conn, "main", old, new)
+        if clash:
+            QMessageBox.warning(self, "Not changed", "Weather is already saved under the new "
+                                "names for: " + "; ".join(clash) + ". Nothing was changed.")
+            return False
+        try:
+            from shared.backup_service import backup_main_only
+            ok = backup_main_only("pre-move-weather")
+        except Exception as e:  # noqa: BLE001
+            print(f"[DataEntry] pre-move-weather backup unavailable: {e}")
+            ok = False
+        if not ok:
+            QMessageBox.critical(self, "Not changed", "The backup of observatum.db failed, so "
+                                 "neither the job nor its weather was changed.")
+            return False
+        with self._conn:
+            pr._move(self._conn, "main", old, new[0], new[1])
+        return True
 
     def _select_job(self, job_id):
         for r in range(self.table.rowCount()):
@@ -460,5 +562,5 @@ class JobsListPage(QWidget):
         if job_id is None or self._selected_status() != repo.AWAITING_IRECORD:
             return
         from DataEntry.irecord_return_dialog import check_return
-        if check_return(self, self._conn, job_id):
+        if check_return(self, self._conn, job_id, self.commit_rows):
             self.refresh()

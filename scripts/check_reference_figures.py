@@ -60,7 +60,18 @@ for table, want in ref["codex_counts"].items():
     compare(table, want, got)
 con.close()
 
-# 2. Surveys
+# 2. Surveys -- stop if two clients share a "project year" key (the keys cannot tell them apart)
+sys.path[:0] = [ROOT, os.path.join(ROOT, "Observatum")]
+from shared.survey_keys import duplicate_key_message, survey_key  # noqa: E402
+try:
+    from Examen import examen_data as _ed
+    _dup = duplicate_key_message(_ed.load_all_projects())
+except Exception as _e:  # noqa: BLE001 -- the survey checks below report their own failures
+    _dup = ""
+if _dup:
+    print(_dup)
+    print("Stopped. Nothing has been changed.")
+    sys.exit(1)
 print(f"\n2. Surveys{'':>41}{'frozen':>7} {'now':>7}")
 with tempfile.TemporaryDirectory() as tmp:
     out = os.path.join(tmp, "sqi_now.json")
@@ -98,7 +109,7 @@ try:
     for mode in (AnalysisMode.CODEX_FULL, AnalysisMode.PANTHEON_ONLY):
         strict = mode == AnalysisMode.PANTHEON_ONLY
         for p in ed.load_all_projects(mode):
-            survey = f"{p.project_name} {p.survey_year}"
+            survey = survey_key(p)
             want = ref["surveys"].get(survey, {})
             if strict:
                 for field, got in (("sqi_strict", p.sqi), ("key_strict", p.key_species_count)):
@@ -131,7 +142,7 @@ try:
         for mode in (AnalysisMode.CODEX_FULL, AnalysisMode.PANTHEON_ONLY):
             strict = mode == AnalysisMode.PANTHEON_ONLY
             for p in ed.load_all_projects(mode):
-                survey = f"{p.project_name} {p.survey_year}"
+                survey = survey_key(p)
                 want = ref["surveys"].get(survey)
                 if not want:
                     continue

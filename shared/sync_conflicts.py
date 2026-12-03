@@ -34,7 +34,8 @@ UPDATE, KEEP, CONFLICT = "update", "keep", "conflict"
 # The fields a re-determination or correction touches; a difference in one of these is a
 # conflict. (Verification and other iRecord-owned fields are not: iRecord is their master.)
 CONFLICT_FIELDS = ("species_name", "species_tvk", "date", "grid_ref", "site_name",
-                   "recorder", "determiner", "sex", "stage", "quantity", "comment")
+                   "recorder", "determiner", "sex", "stage", "quantity", "comment",
+                   "method")     # editable in Observatum since 3 Dec 2026: a sync must not undo it
 
 # Fields iRecord owns (verification and the like): written by every sync, also for a record
 # whose own edits are kept or in conflict, so a verification is never held back.
@@ -44,7 +45,7 @@ IRECORD_OWNED = ("verification_status", "verification_status_2", "verifier", "ve
 
 LABELS = {"species_name": "Species", "species_tvk": "TVK", "date": "Date", "grid_ref": "Grid ref",
           "site_name": "Site", "recorder": "Recorder", "determiner": "Determiner", "sex": "Sex",
-          "stage": "Stage", "quantity": "Quantity", "comment": "Comment"}
+          "stage": "Stage", "quantity": "Quantity", "comment": "Comment", "method": "Method"}
 
 
 def has_column(conn) -> bool:
@@ -122,7 +123,9 @@ def decide(held: Dict, incoming: Dict) -> Tuple[str, List[str]]:
 
 
 def held_row(conn, record_id: int) -> Dict:
-    cols = ("id",) + CONFLICT_FIELDS + (COLUMN, "last_synced", "last_edited_date")
+    have = {r[1] for r in conn.execute("PRAGMA table_info(observations)")}
+    cols = ("id",) + tuple(f for f in CONFLICT_FIELDS if f in have) + (COLUMN, "last_synced",
+                                                                        "last_edited_date")
     if not has_column(conn):
         return {}
     row = conn.execute(f"SELECT {', '.join(cols)} FROM observations WHERE id = ?", (record_id,)).fetchone()

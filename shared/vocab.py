@@ -38,7 +38,29 @@ SAMPLE_METHOD_OPTIONS = [
     'Other method (add comment)'
 ]
 
-_LISTS = {"stage": STAGE_OPTIONS, "method": SAMPLE_METHOD_OPTIONS, "sex": SEX_OPTIONS}
+# iRecord's recorder-certainty choices; uploads and Data Entry store "Certain" when none is given
+CERTAINTY_OPTIONS = ["Certain", "Likely", "Uncertain"]
+DEFAULT_CERTAINTY = "Certain"
+
+_LISTS = {"stage": STAGE_OPTIONS, "method": SAMPLE_METHOD_OPTIONS, "sex": SEX_OPTIONS,
+          "certainty": CERTAINTY_OPTIONS}
+
+
+def _fold(v) -> str:
+    return " ".join(str(v).split()).casefold()
+
+
+def standard(field: str, value) -> str:
+    """The list's own spelling of a stage / method / sex / certainty typed in any case or
+    spacing ('adult' -> 'Adult', 'pitfall  trap' -> 'Pitfall Trap'); a value not on the list
+    comes back trimmed as typed (off_list then flags it); blank or None -> ''. (3 Dec 2026)"""
+    v = "" if value is None else " ".join(str(value).split())
+    if not v:
+        return ""
+    for item in _LISTS[field]:
+        if item and _fold(item) == _fold(v):
+            return item
+    return v
 
 
 def off_list(field: str, value) -> bool:
@@ -65,4 +87,5 @@ def tidy_trap(value):
     return f"{_TRAP_SHORT[m.group(1).lower()]} {m.group(2)}"
 
 
-__all__ = ["SEX_OPTIONS", "SEX_CHOICES", "STAGE_OPTIONS", "SAMPLE_METHOD_OPTIONS", "off_list", "tidy_trap"]
+__all__ = ["SEX_OPTIONS", "SEX_CHOICES", "STAGE_OPTIONS", "SAMPLE_METHOD_OPTIONS", "CERTAINTY_OPTIONS",
+           "DEFAULT_CERTAINTY", "off_list", "standard", "tidy_trap"]

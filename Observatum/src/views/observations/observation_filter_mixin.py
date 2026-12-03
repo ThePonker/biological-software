@@ -240,8 +240,9 @@ class ObservationFilterMixin:
         # Location filter
         if filters.get('location'):
             search = filters['location'].lower()
-            result = [o for o in result if
-                      search in self._get_attr(o, 'site_name', '').lower()]
+            result = [o for o in result if any(
+                search in (self._get_attr(o, f, '') or '').lower()
+                for f in ('site_name', 'sub_location', 'trap_number'))]
 
         # Date from filter
         if filters.get('date_from'):

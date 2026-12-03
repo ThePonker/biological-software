@@ -147,15 +147,63 @@ class People:
                 out.append(v)
         return out
 
-    def recorder_sql(self, column: str, search) -> tuple[str, list]:
-        """('(col LIKE ? OR col LIKE ? ...)', params) matching the search or any other spelling."""
+    def match_terms(self, search) -> tuple[list[str], list[str]]:
+        """(contains, whole) for a search: spellings matched as part of a value, and surname-only
+        spellings ("Smith") that match only a value equal to them. What the user typed stays a
+        contains search; a surname-only spelling that came from the list never over-matches
+        ("Smith" must not find "Smith, Mark; Jones, P." or "Smithson")."""
         vs = self.variants(search)
-        return "(" + " OR ".join(f"{column} LIKE ?" for _ in vs) + ")", [f"%{v}%" for v in vs]
+        contains, whole = vs[:1], []
+        for v in vs[1:]:
+            (whole if is_surname_only(v) else contains).append(v)
+        return contains, whole
+
+    def recorder_sql(self, column: str, search) -> tuple[str, list]:
+        """('(col LIKE ? OR ... OR lower(replace(col,' ','')) = ?)', params): the search or any other
+        spelling; a surname-only spelling matches only the whole value (ignoring case and spacing)."""
+        contains, whole = self.match_terms(search)
+        parts = [f"{column} LIKE ?" for _ in contains] + [f"LOWER(REPLACE({column}, ' ', '')) = ?" for _ in whole]
+        return "(" + " OR ".join(parts) + ")", [f"%{v}%" for v in contains] + [_squash(v) for v in whole]
 
     def recorder_filter(self, search):
         """A function(recorder) -> bool, the same match as recorder_sql, worked out once."""
-        vs = [v.lower() for v in self.variants(search)]
-        return lambda recorder: any(v in str(recorder or "").lower() for v in vs)
+        contains, whole = self.match_terms(search)
+        contains, whole = [v.lower() for v in contains], {_squash(v) for v in whole}
+        return lambda recorder: (any(v in str(recorder or "").lower() for v in contains)
+                                 or _squash(recorder) in whole)
+
+    def exact_spellings(self, text) -> list[str]:
+        """text, plus every other spelling of the person when text is a spelling in the list
+        (the Filter Wizard's whole-value chips)."""
+        pid = self.by_key.get(spelling_key(text))
+        out = [str(text)]
+        if pid in self.names:
+            seen = {out[0].lower()}
+            for v in [self.names[pid], *self.spellings.get(pid, [])]:
+                if v.lower() not in seen:
+                    seen.add(v.lower())
+                    out.append(v)
+        return out
+
+
+def _squash(text) -> str:
+    """Lower case with spaces removed: how a whole-value match ignores case and spacing."""
+    return str(text or "").replace(" ", "").lower()
+
+
+def is_surname_only(spelling) -> bool:
+    """One word, no initials or full stops ("Smith"); not "Smith, M.", "M Smith" or "WJH"."""
+    w = str(spelling or "").split()
+    return len(w) == 1 and w[0].isalpha() and not (w[0].isupper() and len(w[0]) <= 3)
+
+
+def phone_pack_names(conn) -> list[dict]:
+    """[{"standard": ..., "spellings": [...]}] sorted by standard name, for the phone app.
+    Empty when the list is not set up; people with no spellings are left out."""
+    people = People.load(conn)
+    rows = [{"standard": name, "spellings": sorted(people.spellings[pid], key=str.lower)}
+            for pid, name in people.names.items() if people.spellings.get(pid)]
+    return sorted(rows, key=lambda r: (r["standard"].lower(), r["standard"]))
 
 
 # ---- the names in the data -----------------------------------------------------------------------

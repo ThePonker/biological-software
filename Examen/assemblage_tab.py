@@ -24,6 +24,7 @@ except ImportError:  # pragma: no cover
 from Examen.style import (BG, TEXT_HEADING, TEXT_SECONDARY, TEXT_MUTED, BORDER,
     SEPARATOR, MOSS_GREEN, AMBER)
 from shared.text_sizes import font_css, qfont
+from shared.rounding import ratio_half_up  # percentages round half up (3 Dec 2026)
 
 THRESHOLDS_PATH = Path(__file__).parent / "sat_thresholds.json"
 _thresholds_cache = None
@@ -96,9 +97,9 @@ class AssemblageTab(QWidget):
             count = result.sat_counts[sat_name]
             sqi_r = sat_map.get(sat_name)
             total_in_pantheon = sat_refs.get(sat_name, 0)
-            pct_pool = round(count / total_in_pantheon * 100, 1) if total_in_pantheon else 0
+            pct_pool = ratio_half_up(count, total_in_pantheon, 100, 1) if total_in_pantheon else 0
             threshold = thresholds.get(sat_name, {}).get("threshold", 0)
-            ptt = round(count / threshold * 100) if threshold else 0
+            ptt = ratio_half_up(count, threshold) if threshold else 0
             rows.append((sat_name, count, sqi_r, pct_pool, threshold, ptt))
 
         rows.sort(key=lambda x: -x[1])

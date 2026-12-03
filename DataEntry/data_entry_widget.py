@@ -70,8 +70,9 @@ class DataEntryWidget(QWidget):
         If that fails nothing is deleted: the user is told and the action is stopped."""
         csv_ok = self.backup_now()
         try:
-            from shared.backup_service import backup_main_only
-            ok = backup_main_only("pre-clear-job")
+            # the database this widget works on (the live one, or a copy run with --db; review 3 Dec)
+            from shared.backup_service import backup_file_written
+            ok = backup_file_written(self._db_path, "pre-clear-job")
         except Exception as e:
             print(f"[DataEntry] pre-clear-job backup unavailable: {e}")
             ok = False
@@ -185,6 +186,7 @@ class DataEntryWidget(QWidget):
             self._jobs = JobsListPage(self._conn)
             self._jobs.job_opened.connect(self._open_job)
             self._jobs.before_change = self.backup_now      # before Delete job (DE8)
+            self._jobs.commit_rows = self._commit_rows if self._commit_available() else None
             self._stack.addWidget(self._jobs)
 
             self._job_host = QWidget()
@@ -303,16 +305,9 @@ class DataEntryWidget(QWidget):
         VisitWeatherDialog(self._conn, job, self).exec()
 
     def _has_committed(self, job) -> bool:
-        """True when records for this job's project and client are already in Observatum."""
-        if not (job.get("project") and (job.get("mode") or "").lower().startswith("comm")):
-            return False
-        try:
-            return self._conn.execute(
-                "SELECT 1 FROM observations WHERE record_type='Commercial' AND project_name=? "
-                "AND COALESCE(client,'')=? LIMIT 1",
-                (job["project"], job.get("client") or "")).fetchone() is not None
-        except sqlite3.Error:
-            return False
+        """True when this job has committed anything (the one rule in commit_service)."""
+        from DataEntry.commit_service import has_committed
+        return has_committed(self._conn, job)
 
     def open_project_job(self, project: str, client: str = "", embargo_until=None) -> str:
         """Open (reopening or creating as needed) the Commercial job for this project and
@@ -360,6 +355,17 @@ class DataEntryWidget(QWidget):
 
     def _do_commit(self, job_id, embargo):
         """Commit callback for the grid: write staging rows into observations. Returns summary/None."""
+        return self._commit_with_backup(job_id, embargo)
+
+    def _commit_rows(self, job_id, ids):
+        """Commit just these staging rows (a Personal job's sensitive species, kept out of iRecord)
+        with the job's own embargo. Returns summary/None."""
+        job = repo.get_job(self._conn, job_id)
+        if not job:
+            return None
+        return self._commit_with_backup(job_id, job.get('embargo_until'), only_ids=ids)
+
+    def _commit_with_backup(self, job_id, embargo, only_ids=None):
         from DataEntry import bootstrap
         from DataEntry import commit_service as cs
         db = bootstrap.get_database_safe()
@@ -374,12 +380,13 @@ class DataEntryWidget(QWidget):
         # Snapshot observatum.db before the one irreversible action. A failed backup
         # refuses the commit -- None is already handled upstream as 'nothing written'.
         try:
-            from shared.backup_service import backup_main_only
-            if not backup_main_only('pre-commit'):
+            from shared.backup_service import backup_file_written
+            if not backup_file_written(self._db_path, 'pre-commit'):
                 print('[backup] pre-commit backup failed -- commit refused')
                 return None
         except Exception as _e:
             print(f'[backup] pre-commit unavailable -- commit refused: {_e}')
             return None
 
-        return cs.commit_job(db, model, self._conn, job, embargo, vc_service=self._vc_service)
+        return cs.commit_job(db, model, self._conn, job, embargo, vc_service=self._vc_service,
+                             only_ids=only_ids)

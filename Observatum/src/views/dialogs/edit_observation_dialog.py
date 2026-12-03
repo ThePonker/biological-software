@@ -38,7 +38,7 @@ class EditObservationDialog(QDialog):
         self._accent_light = TabColors.PERSONAL_LIGHT
 
         self.setWindowTitle("Edit Observation")
-        self.setMinimumSize(520, 620)
+        self.setMinimumSize(560, 700)
         self.setModal(True)
         self._setup_ui()
 
@@ -98,6 +98,11 @@ class EditObservationDialog(QDialog):
 
         # Determiner
         self._add_field(layout, "Determiner", "determiner_edit", "")
+
+        # Sex, stage, method, quantity, sub-location, trap (Round B, 3 Dec 2026)
+        from .sample_fields import SampleFields
+        self.sample_fields = SampleFields(accent=self._accent)
+        layout.addWidget(self.sample_fields)
 
         # Reference (where the record came from other than iRecord/NBN); disabled until
         # scripts/add_data_reference.py has added the column
@@ -255,6 +260,7 @@ class EditObservationDialog(QDialog):
         self.determiner_edit.setText(obs.get('determiner', ''))
         self.comment_edit.setText(obs.get('comment', obs.get('notes', '')))
         self.reference_edit.setText(obs.get('data_reference') or '')
+        self.sample_fields.set_values(obs)
 
         # Show species info
         info_parts = []
@@ -295,6 +301,11 @@ class EditObservationDialog(QDialog):
             QMessageBox.warning(self, "Missing Grid Ref", "Please enter a grid reference.")
             self.gridref_edit.setFocus()
             return
+        problem = self.sample_fields.problem()
+        if problem:
+            QMessageBox.warning(self, "Quantity", problem)
+            self.sample_fields.widget("quantity").setFocus()
+            return
         from src.utils.date_utils import unreadable_full_date
         if unreadable_full_date(self.date_edit.text()):
             QMessageBox.warning(self, "Date not understood",
@@ -317,6 +328,8 @@ class EditObservationDialog(QDialog):
             'determiner': self.determiner_edit.text().strip(),
             'comment': self.comment_edit.toPlainText().strip(),
         }
+
+        data.update(self.sample_fields.values())       # blank = None (stored as NULL)
 
         if self.reference_edit.available:
             data['data_reference'] = self.reference_edit.text().strip() or None

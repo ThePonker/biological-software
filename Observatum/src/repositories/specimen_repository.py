@@ -66,6 +66,11 @@ class SpecimenRepository:
         conn.row_factory = sqlite3.Row
         return conn
     
+    def _people(self):
+        """The People list through this repository's reader (empty when not set up)."""
+        from shared.people import People
+        return People.load_with(lambda q, p=(): self._execute(q, p))
+
     def _execute(self, query: str, params: tuple = ()) -> List[sqlite3.Row]:
         """Execute a query and return all results."""
         conn = self._get_connection(write=False)
@@ -329,12 +334,14 @@ class SpecimenRepository:
             params.append(vc_number)
         
         if collector:
-            conditions.append("collector LIKE ?")
-            params.append(f"%{collector}%")
+            clause, who_params = self._people().recorder_sql("collector", collector)   # every spelling
+            conditions.append(clause)
+            params.extend(who_params)
         
         if determiner:
-            conditions.append("determiner LIKE ?")
-            params.append(f"%{determiner}%")
+            clause, who_params = self._people().recorder_sql("determiner", determiner)   # every spelling
+            conditions.append(clause)
+            params.extend(who_params)
         
         if storage_location:
             conditions.append("storage_location LIKE ?")

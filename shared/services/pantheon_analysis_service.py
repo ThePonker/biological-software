@@ -174,6 +174,9 @@ class AnalysisResult:
     # {tvk: name} of taxa left out because they are not invertebrates (plants, fungi,
     # vertebrates entered by mistake or noted incidentally): not counted anywhere.
     non_invertebrates: dict = field(default_factory=dict)
+    # {tvk: name} of genus-only, higher and aggregate names: recorded, but never counted as
+    # species (Wil, 2 Dec 2026; shared.record_kinds.NOT_A_SPECIES)
+    not_species: dict = field(default_factory=dict)
 
 
 class PantheonAnalysisService:
@@ -213,10 +216,19 @@ class PantheonAnalysisService:
         if self._codex is not None and hasattr(self._codex, "sensu_lato_pairs"):
             merged = self._codex.sensu_lato_pairs(all_tvks)
         unique_tvks = [t for t in all_tvks if t not in merged]
+        # a genus-only or aggregate name held on its own is not a species of the assessment
+        # (one folded into its species above is already counted once, as that species)
+        from shared.record_kinds import not_species_tvks
+        not_species = not_species_tvks(unique_tvks, names)
+        unique_tvks = [t for t in unique_tvks if t not in not_species]
+        all_tvks = [t for t in all_tvks if t not in not_species]
         result = AnalysisResult(total_species=len(unique_tvks), mode=mode.value,
                                 jurisdiction=jurisdiction)
         result.merged_tvks = dict(merged)
         result.non_invertebrates = {t: names.get(t, t) for t in left_out}
+        result.not_species = not_species
+        if not all_tvks:
+            return result
 
         # Conservation + SQS (mode-dependent)
         if self._codex:
@@ -410,8 +422,9 @@ class PantheonAnalysisService:
         # survey" = 34/433, where Pantheon analysed only 414 of them.
         # species_in_pantheon remains available on the result for display.
         if result.total_species > 0:
-            result.key_species_pct = round(
-                result.key_species_count / result.total_species * 100, 1)
+            from shared.rounding import ratio_half_up      # half up, as SQI (3 Dec 2026)
+            result.key_species_pct = ratio_half_up(
+                result.key_species_count, result.total_species, 100, 1)
 
         # Guilds
         # Pantheon stores Herbivore/herbivore, Predator/predator,

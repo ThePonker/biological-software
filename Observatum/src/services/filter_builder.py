@@ -188,8 +188,21 @@ def _group_chip_sql(cols: TabColumns, label: str, present_tvks) -> Tuple[str, li
     return species_filter(label, present_tvks or set()).sql(cols.tvk or "''", name_cols)
 
 
+def _who_match(col: str, value: str, people) -> Tuple[str, list]:
+    """A Who chip by the People list (shared/people.py): '~x' contains x or any other spelling of
+    that person; a whole-value chip equals the value or any other spelling of its person.
+    No list (or the person unknown): the plain text_match."""
+    value = str(value)
+    if value.startswith('~'):
+        return people.recorder_sql(col, value[1:].strip())
+    spellings = people.exact_spellings(value.strip())
+    if len(spellings) == 1:
+        return text_match(col, value)
+    return "(" + " OR ".join(f"{col} = ? COLLATE NOCASE" for _ in spellings) + ")", spellings
+
+
 def _key_clause(cols: TabColumns, key: str, values: List[Any],
-                present_tvks=None) -> Tuple[Optional[str], list]:
+                present_tvks=None, people=None) -> Tuple[Optional[str], list]:
     """OR of one key's chips, or (None, []) if the key has nothing / no column here.
     present_tvks: the table's distinct TVKs (read by build_where when a Species chip is a
     whole group; None when no database was given -- the group then matches by name)."""
@@ -216,6 +229,8 @@ def _key_clause(cols: TabColumns, key: str, values: List[Any],
             sql, p = notes_match(col, v)
         elif key == 'species' and parse_group_label(str(v)):
             sql, p = _group_chip_sql(cols, str(v), present_tvks)
+        elif key in ('recorder', 'determiner') and people:
+            sql, p = _who_match(col, v, people)
         else:
             sql, p = text_match(col, v)
         parts.append(sql)
@@ -228,6 +243,21 @@ def build_where(tab: str, filters: Dict[str, Any], db_path=None) -> Tuple[str, l
     db_path: the tab's database, read (once, read-only) for its TVKs when a Species chip
     is a whole group (F68); without it a group matches by name columns only."""
     return build_where_cols(tab_columns(tab), filters, db_path)
+
+
+def _people_for(filters: Dict[str, Any], db_path):
+    """The People list, only when a Who chip is used and there is a database (read-only)."""
+    if not db_path or not any(as_list(filters.get(k)) for k in ('recorder', 'determiner')):
+        return None
+    from shared.people import People
+    try:
+        conn = _connect_ro(db_path)
+        try:
+            return People.load(conn)
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return None
 
 
 def _present_tvks(cols: TabColumns, filters: Dict[str, Any], db_path) -> Optional[set]:
@@ -248,6 +278,7 @@ def build_where_cols(cols: TabColumns, filters: Dict[str, Any], db_path=None) ->
     contributed_observations too, which has no wizard tab)."""
     filters = filters or {}
     present = _present_tvks(cols, filters, db_path)
+    people = _people_for(filters, db_path)
     card_sql, params = [], []
     for card, keys in CARD_KEYS.items():
         if card == 'when':
@@ -260,7 +291,7 @@ def build_where_cols(cols: TabColumns, filters: Dict[str, Any], db_path=None) ->
         joiner = " OR " if card in OR_CARDS else " AND "
         parts, p_card = [], []
         for key in keys:
-            sql, p = _key_clause(cols, key, as_list(filters.get(key)), present)
+            sql, p = _key_clause(cols, key, as_list(filters.get(key)), present, people)
             if sql:
                 parts.append(sql)
                 p_card.extend(p)

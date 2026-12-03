@@ -140,6 +140,34 @@ def ranks_for_tvks(uksi_conn: sqlite3.Connection, tvks: Iterable[str]) -> Dict[s
     return out
 
 
+# What an assessment never counts as a species (Wil, 2 Dec 2026): a genus-only or higher name,
+# or an aggregate. A sensu lato name is a species (folded into its s.s. species when both are held).
+NOT_A_SPECIES = frozenset({"genus", "family_plus", "agg"})
+
+
+def not_species_tvks(tvks: Iterable[str], names: Optional[Dict[str, str]] = None,
+                     uksi_db=None) -> Dict[str, str]:
+    """{tvk: name} of the TVKs an assessment does not count as species (NOT_A_SPECIES), by UKSI
+    rank and the name's own markers ('Bombus sp.', 'agg.', 'A/B'). Raises when UKSI can't be read
+    (a figure must not change silently)."""
+    import paths
+    names = names or {}
+    ids = [t for t in dict.fromkeys(tvks or []) if t]
+    if not ids:
+        return {}
+    import os
+    path = str(uksi_db or paths.UKSI_DB)
+    ranks: Dict[str, str] = {}
+    if os.path.exists(path):              # no UKSI at all (a bare test world): by name only
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            ranks = ranks_for_tvks(conn, ids)
+        finally:
+            conn.close()
+    return {t: names.get(t, t) for t in ids
+            if classify(names.get(t, ""), ranks.get(t)) & NOT_A_SPECIES}
+
+
 def species_tvks(uksi_conn: sqlite3.Connection, tvks: Iterable[str]) -> Dict[str, str]:
     """{tvk: tvk of the species it rolls up to} for subspecies/variety/form... TVKs.
 

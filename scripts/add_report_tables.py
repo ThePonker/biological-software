@@ -38,6 +38,7 @@ for _p in (_ROOT, os.path.join(_ROOT, "Observatum")):
         sys.path.insert(0, _p)
 
 import paths  # noqa: E402
+from shared import visit_weather as vw  # noqa: E402
 
 try:
     from scripts import report_common as rc
@@ -45,22 +46,9 @@ except ImportError:                       # run as py scripts\<name>.py
     import report_common as rc
 
 OBSERVATUM_TABLES = {
-    "visit_weather": """CREATE TABLE visit_weather (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        project_name TEXT NOT NULL,
-        client TEXT NOT NULL DEFAULT '',
-        date TEXT NOT NULL,
-        temperature TEXT NOT NULL DEFAULT '',
-        wind TEXT NOT NULL DEFAULT '',
-        cloud TEXT NOT NULL DEFAULT '',
-        notes TEXT NOT NULL DEFAULT '',
-        updated_at TEXT,
-        temperature_end TEXT NOT NULL DEFAULT '',
-        wind_end TEXT NOT NULL DEFAULT '',
-        cloud_end TEXT NOT NULL DEFAULT '',
-        start_time TEXT NOT NULL DEFAULT '',
-        end_time TEXT NOT NULL DEFAULT '',
-        UNIQUE(project_name, client, date))""",
+    # the 3 Dec 2026 shape, site in the key (shared/visit_weather.py; older databases are
+    # rebuilt by scripts/upgrade_db_20261203.py)
+    "visit_weather": vw.CREATE_WITH_SITE.format(name="visit_weather"),
 }
 
 EXAMEN_TABLES = {

@@ -21,6 +21,7 @@ import statistics
 from datetime import datetime
 
 import paths
+from shared.rounding import ratio_half_up  # percentages round half up (3 Dec 2026)
 
 TABLE = "benchmark_choices"
 RUN_FIRST = "Run scripts\\add_report_tables.py first"
@@ -72,7 +73,7 @@ def status_only_pct(result):
         return None
     from Examen.workbook_export import status_only_tier
     n = sum(1 for k in result.key_species if status_only_tier(k))
-    return round(n / (result.total_species or 1) * 100, 1)
+    return ratio_half_up(n, result.total_species or 1, 100, 1)   # half up (3 Dec 2026)
 
 
 def default_included(country, visits, deadwood=False, targeted=False) -> bool:
@@ -92,7 +93,8 @@ def benchmark_rows(mode, jurisdiction=None, current=None) -> list:
 
     current: (project, client, survey_year) of the survey being reported. That survey is never
     counted in its own benchmark: its row has this_survey True and included False, whatever was
-    saved or the default says."""
+    saved or the default says. A blank year (all years pooled) leaves out every year of that
+    project and client (review 2 Dec 2026: a pooled survey counted in its own benchmark)."""
     cur = survey_key(*current) if current else None
     from Examen import examen_data as ed
     kwargs = {"jurisdiction": jurisdiction} if jurisdiction else {}
@@ -104,7 +106,7 @@ def benchmark_rows(mode, jurisdiction=None, current=None) -> list:
                                         survey_year=year or None, jurisdiction=p.jurisdiction)
         pct = status_only_pct(getattr(detail, "analysis", None)) if detail else None
         key = (p.project_name, p.client or "", year)
-        mine = key == cur
+        mine = cur is not None and (key == cur or (not cur[2] and key[:2] == cur[:2]))
         dflt = pct is not None and default_included(p.jurisdiction, p.visit_count)
         rows.append({"project": p.project_name, "client": p.client or "", "survey_year": year,
                      "country": p.jurisdiction, "visits": p.visit_count,

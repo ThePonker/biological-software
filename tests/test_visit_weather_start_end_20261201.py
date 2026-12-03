@@ -216,19 +216,19 @@ def test_dialog_ten_headers_units_and_times(new_db, qapp):
     from DataEntry.visit_weather_dialog import VisitWeatherDialog
     d = VisitWeatherDialog(_conn(), JOB)
     heads = [d.table.horizontalHeaderItem(c).text() for c in range(d.table.columnCount())]
-    assert heads == ["Date", "Start time", "End time", "Temp start", "Temp end", "Wind start",
+    assert heads == ["Date", "Site", "Start time", "End time", "Temp start", "Temp end", "Wind start",
                      "Wind end", "Cloud start", "Cloud end", "Notes"]
-    d.table.item(0, 4).setText("20 - 22")
-    d.table.item(0, 6).setText("3")
-    d.table.item(0, 8).setText("6")
-    d.table.item(0, 1).setText("930")
-    d.table.item(0, 2).setText("late")
-    assert [d.table.item(0, c).text() for c in (4, 6, 8, 1, 2)] == [
+    d.table.item(0, 5).setText("20 - 22")
+    d.table.item(0, 7).setText("3")
+    d.table.item(0, 9).setText("6")
+    d.table.item(0, 2).setText("930")
+    d.table.item(0, 3).setText("late")
+    assert [d.table.item(0, c).text() for c in (5, 7, 9, 2, 3)] == [
         "20–22 °C", "Beaufort 3", "6 oktas", "09:30", "late"]
     assert "01/06/2026" in d.note.text() and "02/06/2026" not in d.note.text()
     assert d.save_btn.isEnabled()
-    d.table.item(0, 2).setText("14.15")
-    assert d.table.item(0, 2).text() == "14:15" and "not hh:mm" not in d.note.text()
+    d.table.item(0, 3).setText("14.15")
+    assert d.table.item(0, 3).text() == "14:15" and "not hh:mm" not in d.note.text()
     row = d.rows()[0]
     assert row["temperature_end"] == "20–22 °C" and row["start_time"] == "09:30"
     d._save()
@@ -240,7 +240,7 @@ def test_dialog_old_shape_new_cells_read_only(old_db, qapp):
     from DataEntry.visit_weather_dialog import OLD_SHAPE_MSG, VisitWeatherDialog
     d = VisitWeatherDialog(_conn(), JOB)
     editable = lambda r, c: bool(d.table.item(r, c).flags() & Qt.ItemFlag.ItemIsEditable)  # noqa: E731
-    assert [editable(0, c) for c in range(1, 10)] == [False, False, True, False, True, False,
+    assert [editable(0, c) for c in range(1, 11)] == [False, False, False, True, False, True, False,
                                                        True, False, True]
     assert d.note.text() == OLD_SHAPE_MSG and "add_report_tables.py --apply" in OLD_SHAPE_MSG
     assert d.save_btn.isEnabled()

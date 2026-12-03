@@ -229,7 +229,9 @@ class ObservationFilterBar(QFrame, SavedFiltersMixin):
         location_box.setSpacing(4)
         location_box.addWidget(create_filter_label("Location"))
         self.location_edit = QLineEdit()
-        self.location_edit.setPlaceholderText("Search...")
+        self.location_edit.setPlaceholderText("Site, area or trap...")
+        self.location_edit.setToolTip("Finds the text in the site name, the sub-location "
+                                      "(area within the site) or the trap")
         self.location_edit.returnPressed.connect(self._apply_filters)
         self.location_edit.setFixedHeight(STANDARD_INPUT_HEIGHT)
         self.location_edit.setStyleSheet(f"QLineEdit {{ {input_style} }}")

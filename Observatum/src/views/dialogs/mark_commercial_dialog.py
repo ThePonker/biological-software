@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, QDate
 
 from ...themes import theme
 from ...models.database import get_database
+from shared.project_names import tidy_name
 from shared.text_sizes import font_css
 
 
@@ -235,8 +236,8 @@ class MarkCommercialDialog(QDialog):
         """Return the commercial metadata."""
         data = {
             "record_type": "Commercial",
-            "project_name": self.project_input.text().strip(),
-            "client": self.client_input.text().strip(),
+            "project_name": tidy_name(self.project_input.text()) or "",
+            "client": tidy_name(self.client_input.text()) or "",
         }
         if self.embargo_combo.currentText() == "Active":
             data["embargo_status"] = "Active"

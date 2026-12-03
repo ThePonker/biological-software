@@ -366,7 +366,7 @@ def test_project_rename_moves_all_three_tables_together():
     conn.execute("INSERT INTO entry_jobs VALUES ('Commercial', 'Brum', NULL)")
     assert pr.plan(conn, "Brum", "") == {"observations": 3, "contributed_observations": 1,
                                          "entry_jobs": 1}
-    done = pr.rename(conn, ("Brum", ""), ("Birmingham - Wheels Park", " Andy  Jukes "))
+    done = pr.rename(conn, ("Brum", ""), ("Birmingham - Wheels Park", " Andy Jukes "))   # ends trimmed; inner spaces kept (3 Dec 2026)
     assert done == {"observations": 3, "contributed_observations": 1, "entry_jobs": 1}
     assert pr.plan(conn, "Birmingham - Wheels Park", "Andy Jukes")["observations"] == 3
     assert conn.execute("SELECT COUNT(*) FROM observations WHERE project_name='Brum'").fetchone()[0] == 1  # personal untouched

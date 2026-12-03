@@ -18,6 +18,9 @@ from ...services.vc_lookup_service import VCLookupService
 from ..components import tick_column
 from .checked_records import CheckedByIdMixin
 
+SURVEY_COLUMNS = ('sub_location', 'trap_number', 'visit_number')
+SURVEY_COLUMNS_SHOWN = ('sub_location', 'trap_number')
+
 # Custom role for sortable date values
 DATE_SORT_ROLE = Qt.ItemDataRole.UserRole + 100
 
@@ -52,6 +55,9 @@ class ObservationTableModel(CheckedByIdMixin, QAbstractTableModel):
         ('site_name', 'Location', 130, True),
         ('site_name_local', 'Local Site', 120, False),
         ('grid_ref', 'Grid Ref', 80, True),
+        ('sub_location', 'Sub-location', 110, False),    # area within the site (2 Dec 2026)
+        ('trap_number', 'Trap', 80, False),
+        ('visit_number', 'Visit', 50, False),
         ('grid_precision', 'Precision', 70, False),
         ('vice_county', 'Vice County', 130, False),
         ('vc_number', 'VC No.', 50, False),
@@ -62,6 +68,8 @@ class ObservationTableModel(CheckedByIdMixin, QAbstractTableModel):
         # Who
         ('recorder', 'Recorder', 100, True),
         ('determiner', 'Determiner', 100, False),
+        ('recorder_standard', 'Recorder (standard)', 120, False),
+        ('determiner_standard', 'Determiner (standard)', 120, False),
         ('recorder_certainty', 'Certainty', 80, False),
 
         # Verification
@@ -124,7 +132,7 @@ class ObservationTableModel(CheckedByIdMixin, QAbstractTableModel):
     DEFAULT_VISIBLE = [
         'date', 'species_name', 'photos', 'common_name', 'taxon_group', 'taxon_rank',
         'order_name', 'family', 'kingdom', 'species_tvk',
-        'site_name', 'grid_ref', 'vice_county', 'vc_number',
+        'site_name', 'grid_ref', 'sub_location', 'trap_number', 'vice_county', 'vc_number',
         'latitude', 'longitude',
         'recorder', 'determiner', 'recorder_certainty',
         'sex', 'stage', 'quantity',
@@ -146,6 +154,8 @@ class ObservationTableModel(CheckedByIdMixin, QAbstractTableModel):
         self._init_checked()
         self._dimmed: Dict[int, str] = {}   # record id -> why it is not counted
         self._photo_counts: Dict[int, int] = {}   # record id -> linked photos (camera column)
+        self._people = None                       # People list, loaded once per fill (standard-name columns)
+        self._standard_cache: Dict[str, str] = {}
         self.photo_count_provider = None          # callable -> {id: n}; read on every fill
         self._visible_columns: set = set()
         self._column_order: List[str] = []
@@ -204,6 +214,22 @@ class ObservationTableModel(CheckedByIdMixin, QAbstractTableModel):
                     break
             else:
                 self._column_order.append('data_reference')
+            settings.setValue("observations/column_order", self._column_order)
+
+        # Sub-location and Trap (3 Dec 2026) are shown once on a saved layout, after Grid Ref;
+        # after that they are Wil's to hide or move. Visit is listed but not shown.
+        if not settings.value("observations/survey_columns_added", False, type=bool):
+            if saved:
+                self._visible_columns.update(SURVEY_COLUMNS_SHOWN)
+                settings.setValue("observations/visible_columns", list(self._visible_columns))
+            settings.setValue("observations/survey_columns_added", True)
+        if saved_order and any(c not in self._column_order for c in SURVEY_COLUMNS):
+            at = (self._column_order.index('grid_ref') + 1 if 'grid_ref' in self._column_order
+                  else len(self._column_order))
+            for c in SURVEY_COLUMNS:
+                if c not in self._column_order:
+                    self._column_order.insert(at, c)
+                at = self._column_order.index(c) + 1
             settings.setValue("observations/column_order", self._column_order)
 
     def _load_common_name_setting(self):
@@ -417,8 +443,31 @@ class ObservationTableModel(CheckedByIdMixin, QAbstractTableModel):
 
     # ── Helper Methods ──────────────────────────────────────────
 
+    STANDARD_COLUMNS = {'recorder_standard': 'recorder', 'determiner_standard': 'determiner'}
+
+    def _load_people(self):
+        """Read the People list once per fill (empty when not set up); nothing is written."""
+        from shared.people import People
+        try:
+            from ...models.database import get_database
+            self._people = People.load_with(lambda q, p=(): get_database().execute_main(q, p))
+        except Exception:
+            self._people = People()
+        self._standard_cache = {}
+
+    def _standard_of(self, stored) -> str:
+        """The People list's standard name(s) for a stored value; a name not on the list as stored."""
+        if self._people is None:
+            self._load_people()
+        key = str(stored or '')
+        if key not in self._standard_cache:
+            self._standard_cache[key] = self._people.standard(key) if key else ''
+        return self._standard_cache[key]
+
     def _get_record_value(self, record, key):
         """Get value from record dict or object."""
+        if key in self.STANDARD_COLUMNS:
+            return self._standard_of(self._get_record_value(record, self.STANDARD_COLUMNS[key]))
         if isinstance(record, dict):
             return record.get(key, '')
         return getattr(record, key, '')
@@ -450,9 +499,16 @@ class ObservationTableModel(CheckedByIdMixin, QAbstractTableModel):
     def photo_count(self, record) -> int:
         return self._photo_counts.get(self._get_record_value(record, 'id'), 0)
 
+    def _shows_standard_names(self) -> bool:
+        return any(c[0] in self.STANDARD_COLUMNS for c in self._columns)
+
     def set_observations(self, observations: List):
         """Set observation data."""
         self._refresh_photo_counts()
+        if self._shows_standard_names():
+            self._load_people()
+        else:
+            self._people = None
         self.beginResetModel()
         self._observations = observations
         self._clear_checked()
@@ -461,6 +517,10 @@ class ObservationTableModel(CheckedByIdMixin, QAbstractTableModel):
     def set_observations_fast(self, observations: List, table_view=None, sort_proxy=None):
         """Set observation data. If first_load, assumes proxy is not yet connected."""
         self._refresh_photo_counts()
+        if self._shows_standard_names():
+            self._load_people()
+        else:
+            self._people = None
         self.beginResetModel()
         self._observations = observations
         self._clear_checked()

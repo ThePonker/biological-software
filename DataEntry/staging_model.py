@@ -733,24 +733,10 @@ class StagingTableModel(QAbstractTableModel):
                                   [Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole])
             return True
 
-        if kind == "number":
-            sval = str(value).strip()
-            if sval == "":
-                newv = None
-            elif key == "vc_number":                            # unreadable: kept as typed
-                from DataEntry.commit_service import read_vc
-                ok, n = read_vc(sval)
-                newv = n if ok else sval
-            else:
-                newv = self._as_qty(sval)                       # unreadable: kept as typed
-        elif key == "date":
-            from DataEntry import date_utils
-            newv = (date_utils.normalise(str(value).strip()) or None)
-        elif key == "trap_number":
-            from shared.vocab import tidy_trap
-            newv = (tidy_trap(str(value).strip()) or None)
-        else:
-            newv = (str(value).strip() or None)
+        # the one storing rule (DataEntry/row_cleaning, Round C): trimmed, ISO date, readable
+        # No. and VC (unreadable kept as typed, flagged), trap the standard way
+        from DataEntry.row_cleaning import clean_value
+        newv = clean_value(key, "" if value is None else value)
 
         if virtual:
             if newv in (None, ""):

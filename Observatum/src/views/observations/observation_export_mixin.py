@@ -124,13 +124,23 @@ class ObservationExportMixin:
 
         # Filter records that must not go to iRecord
         if use_irecord:
-            observations, excluded = self._irecord_export_filter(observations)
+            try:
+                sensitive = self._load_sensitive()
+            except Exception as e:   # never send with nothing held back (review 2 Dec 2026)
+                QMessageBox.warning(self, "iRecord export stopped",
+                                    "The sensitive species list could not be read, so nothing was "
+                                    f"exported. Try again in a moment.\n\n{e}")
+                return
+            observations, excluded = self._irecord_export_filter(observations, sensitive)
             embargo_excluded = excluded['embargo']
             never_upload_excluded = excluded['never_upload']
             from_irecord_excluded = excluded['from_irecord']
+            sensitive_excluded = excluded['sensitive']
 
-            if embargo_excluded or never_upload_excluded or from_irecord_excluded:
+            if embargo_excluded or never_upload_excluded or from_irecord_excluded or sensitive_excluded:
                 excluded_msg = []
+                if sensitive_excluded:
+                    excluded_msg.append(f"{sensitive_excluded} sensitive species held back")
                 if from_irecord_excluded:
                     excluded_msg.append(
                         f"{from_irecord_excluded} came from iRecord (already there -- "
@@ -143,7 +153,8 @@ class ObservationExportMixin:
 
                 if not observations:
                     # Nothing left: say so plainly and stop -- no Save dialog follows.
-                    total = embargo_excluded + never_upload_excluded + from_irecord_excluded
+                    total = (embargo_excluded + never_upload_excluded + from_irecord_excluded
+                             + sensitive_excluded)
                     QMessageBox.information(
                         self, "Nothing to Export to iRecord",
                         f"All {total} record(s) are excluded from iRecord export "
@@ -315,10 +326,19 @@ class ObservationExportMixin:
         return out
 
     @staticmethod
-    def _irecord_export_filter(observations: list):
-        """(records to send, {'from_irecord', 'embargo', 'never_upload': counts}).
+    def _load_sensitive():
+        """Wil's sensitive species list, loaded once per export (empty when not set up)."""
+        from shared.sensitive_species import SensitiveList
+        from ...models.database import get_database
+        return SensitiveList.load_via(get_database().execute_main)
+
+    @staticmethod
+    def _irecord_export_filter(observations: list, sensitive=None):
+        """(records to send, {'sensitive', 'from_irecord', 'embargo', 'never_upload': counts}).
 
         Left out, each counted once under the first reason that applies:
+          - records of a sensitive species (shared/sensitive_species): held back completely,
+            whatever the job or embargo (2 Dec 2026);
           - records that came from iRecord (an iRecord id, or a source starting
             'iRecord') -- they are already there; sending them back duplicates them
             (review OBS-12, 9 Oct 2026);
@@ -328,8 +348,11 @@ class ObservationExportMixin:
         from datetime import date
         today = date.today().isoformat()
         keep = []
-        counts = {'from_irecord': 0, 'embargo': 0, 'never_upload': 0}
+        counts = {'from_irecord': 0, 'embargo': 0, 'never_upload': 0, 'sensitive': 0}
         for obs in observations:
+            if sensitive and sensitive.is_sensitive(obs.get('species_tvk'), obs.get('species_name')):
+                counts['sensitive'] += 1
+                continue
             irecord_id = obs.get('irecord_id')
             source = str(obs.get('source') or '').strip()
             if (irecord_id not in (None, '', 0)) or source.lower().startswith('irecord'):

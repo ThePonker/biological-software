@@ -39,7 +39,7 @@ CHECKS = [   # label, SQL condition
                    "AND COALESCE(embargo_until,'') > date('now'))"),
     ("no project", "record_type='Commercial' AND " + BLANK("project_name")),
 ]
-from DataEntry.commit_service import DOUBLE_KEY as DUP_KEY  # noqa: E402 -- one definition, shared with the pre-commit warning
+from DataEntry.commit_service import DOUBLE_KEY as DUP_KEY, double_key  # noqa: E402 -- one definition, shared with the pre-commit warning
 
 
 def main():
@@ -68,7 +68,8 @@ def main():
         groups = defaultdict(list)
         for row in db.execute(f"SELECT id, {', '.join(DUP_KEY)} FROM observations "
                               "WHERE import_notes=? ORDER BY id", (batch,)):
-            groups[tuple((v or "") if not isinstance(v, str) else v.strip() for v in row[1:])].append(row[0])
+            # the same key as the pre-commit check (commit_service.double_key; review 3 Dec)
+            groups[double_key(dict(zip(DUP_KEY, row[1:])))].append(row[0])
         dups = [(k, ids) for k, ids in groups.items() if len(ids) > 1]
         counts.append(len(dups))
         total["doubles"] += len(dups)

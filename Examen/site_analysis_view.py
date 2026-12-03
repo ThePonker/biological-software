@@ -635,8 +635,9 @@ class SiteAnalysisView(QWidget):
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             proj = self._current_project
-            current = ((proj.project_name, proj.client, proj.survey_year)
-                       if proj is not None and not self._pooled() else None)
+            # pooled: every year of this project and client is left out of its own benchmark
+            current = ((proj.project_name, proj.client, "" if self._pooled() else proj.survey_year)
+                       if proj is not None else None)
             rows = benchmark_rows(mode, current=current)
         finally:
             QApplication.restoreOverrideCursor()

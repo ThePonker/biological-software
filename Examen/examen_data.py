@@ -236,9 +236,8 @@ def derive_jurisdiction(project_name, client="", survey_year=None, date_from=Non
         return ""
     where = "record_type='Commercial' AND project_name=?"
     params = [project_name]
-    if client:
-        where += " AND client=?"
-        params.append(client)
+    where += " AND COALESCE(client,'') = ?"      # a blank client means blank, not "any"
+    params.append(client or "")
     sc, sp = _scope(date_from, date_to, survey_year)
     try:
         conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
@@ -428,16 +427,12 @@ def taxonomic_sort_keys(tvks):
     """{tvk: key} for taxonomic order -- the specimen collection's rule (backlog E19).
 
     Insect order in the conventional sequence, then UKSI's sort_code within the
-    order: Observatum's compute_taxonomic_sort_key, imported, not copied. Orders
+    order: shared.taxonomic_sort.compute_taxonomic_sort_key, imported, not copied. Orders
     outside the insect list (spiders, woodlice...) follow the insects, still in
     UKSI order. TVKs UKSI does not hold are absent; sort them last with UNSORTED.
     """
     import paths
-    try:
-        from Observatum.src.utils.constants import compute_taxonomic_sort_key
-    except ImportError:  # pragma: no cover -- UKSI order alone
-        def compute_taxonomic_sort_key(_order, sort_code):
-            return sort_code or 0
+    from shared.taxonomic_sort import compute_taxonomic_sort_key
     tvks = [t for t in dict.fromkeys(tvks) if t]
     if not tvks or not paths.UKSI_DB.exists():
         return {}
@@ -496,7 +491,8 @@ def _build_species_list(species_rows, mode, jurisdiction=DEFAULT_JURISDICTION,
     # Invertebrates only (shared.invertebrate_filter): a plant or vertebrate recorded by
     # mistake stays in Observatum but is not a species of the assessment.
     left_out = set(result.non_invertebrates) if result else non_invertebrate_tvks(all_tvks)
-    tvks = [t for t in all_tvks if t not in merged and t not in left_out]
+    not_species = set(getattr(result, "not_species", {}) or {}) if result else set()
+    tvks = [t for t in all_tvks if t not in merged and t not in left_out and t not in not_species]
     taxonomy = load_taxonomy(tvks)
 
     statuses = getattr(result, "statuses", {}) if result else {}
@@ -611,15 +607,15 @@ def load_all_projects(mode=AnalysisMode.CODEX_FULL, date_from=None, date_to=None
         year_sel = "substr(date,1,4)" if by_year else "''"
         year_grp = ", substr(date,1,4)" if by_year else ""
         rows = conn.execute(f"""
-            SELECT project_name, client, {year_sel},
+            SELECT project_name, COALESCE(client,''), {year_sel},
                    COUNT(DISTINCT site_name), COUNT(*),
                    COUNT(DISTINCT species_name), COUNT(DISTINCT date),
                    MIN(date), MAX(date),
-                   GROUP_CONCAT(DISTINCT site_name)
+                   GROUP_CONCAT(DISTINCT REPLACE(site_name, ',', char(31)))
             FROM assessment_records
             WHERE record_type = 'Commercial'
               AND project_name IS NOT NULL AND project_name != ''{sc}
-            GROUP BY project_name, client{year_grp}
+            GROUP BY project_name, COALESCE(client,''){year_grp}
             ORDER BY project_name, 3 DESC""", sp).fetchall()
     finally:
         conn.close()
@@ -628,7 +624,9 @@ def load_all_projects(mode=AnalysisMode.CODEX_FULL, date_from=None, date_to=None
         project_name=r[0], client=r[1] or "", survey_year=r[2] or POOLED,
         site_count=r[3], record_count=r[4], species_count=r[5],
         visit_count=r[6], first_date=r[7] or "", last_date=r[8] or "",
-        site_names=sorted(set(r[9].split(",") if r[9] else [])),
+        # a comma inside a site name ("Shoreham, Kent") is kept: the list is joined with
+        # commas, so commas in the names travel as char(31) (review 2 Dec 2026)
+        site_names=sorted({x.replace("\x1f", ",") for x in r[9].split(",")} if r[9] else set()),
         mode=mode.value) for r in rows]
     _enrich_projects(projects, mode, date_from, date_to, jurisdiction)
     return projects
@@ -642,9 +640,8 @@ def survey_records_where(project_name, client="", date_from=None, date_to=None, 
     sc, sp = _scope(date_from, date_to, survey_year)
     where = "record_type = 'Commercial' AND project_name = ?"
     params = [project_name]
-    if client:
-        where += " AND client = ?"
-        params.append(client)
+    where += " AND COALESCE(client,'') = ?"      # a blank client means blank, not "any"
+    params.append(client or "")
     return where + sc, params + sp
 
 
@@ -712,17 +709,20 @@ def _enrich_projects(projects, mode, date_from=None, date_to=None,
             sc, sp = _scope(date_from, date_to, proj.survey_year or None)
             where = "record_type = 'Commercial' AND project_name = ?"
             params = [proj.project_name]
-            if proj.client:
-                where += " AND client = ?"
-                params.append(proj.client)
-            tvks = [r[0] for r in conn.execute(
-                f"""SELECT DISTINCT species_tvk FROM assessment_records WHERE {where}{sc}
-                    AND species_tvk IS NOT NULL AND species_tvk != ''""",
-                params + sp)]
+            where += " AND COALESCE(client,'') = ?"     # a blank client means blank, not "any"
+            params.append(proj.client or "")
+            names = {}
+            for t, n in conn.execute(
+                    f"""SELECT species_tvk, MIN(species_name) FROM assessment_records
+                        WHERE {where}{sc} AND species_tvk IS NOT NULL AND species_tvk != ''
+                        GROUP BY species_tvk""", params + sp):
+                names[t] = n or ""
+            tvks = list(names)
             proj.jurisdiction, _how = resolve_jurisdiction(proj, jurisdiction)
             if not tvks:
                 continue
-            _apply_metrics(proj, _analyse(tvks, mode, proj.jurisdiction, service=service))
+            # names too, so the genus / aggregate rule reads them as the detail does (review 3 Dec)
+            _apply_metrics(proj, _analyse(tvks, mode, proj.jurisdiction, names, service=service))
     finally:
         conn.close()
 

@@ -184,7 +184,8 @@ def test_tetrad_sp46q_with_the_real_lookup():
     from src.services.vc_lookup_service import VCLookupService
     vc = VCLookupService(VC_DB)
     try:
-        assert vc.get_vc_batch(["SP46Q"])["SP46Q"]["error"]          # the service alone: rejected
+        # the service reads tetrads itself since Round D (3 Dec 2026: shared/osgb, Wil: tetrads on maps)
+        assert not vc.get_vc_batch(["SP46Q"])["SP46Q"]["error"]
         got = vc_for_grid_refs(vc, ["SP46Q", "SP4565"])
         assert got["SP46Q"]["vc_number"] == got["SP4565"]["vc_number"] == 38
     finally:

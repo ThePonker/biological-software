@@ -94,11 +94,11 @@ def test_dialog_lists_dates_and_saves(db, qapp, monkeypatch):
     d = VisitWeatherDialog(_conn(), {"id": 1, "name": "J", "project": "Proj", "client": "Cl"})
     assert d.dates == ["2026-05-05", "2026-06-01", "2026-07-02"]
     assert [d.table.item(r, 0).text() for r in range(3)] == ["05/05/2026", "01/06/2026", "02/07/2026"]
-    assert d.table.item(0, 3).text() == "9 °C"          # Temp start
+    assert d.table.item(0, 4).text() == "9 °C"          # Temp start
     assert d.save_btn.isEnabled()                       # old shape still saves start-only
-    d.table.item(1, 5).setText("Beaufort 2")             # Wind start
+    d.table.item(1, 6).setText("Beaufort 2")             # Wind start
     seen = {}
-    monkeypatch.setattr(vw, "save_weather", lambda p, c, rows: seen.update(p=p, c=c, rows=rows))
+    monkeypatch.setattr(vw, "save_weather", lambda p, c, rows, db=None: seen.update(p=p, c=c, rows=rows))
     d._save()
     assert seen["p"] == "Proj" and seen["c"] == "Cl"
     assert seen["rows"][1] == row("2026-06-01", wind="Beaufort 2")
@@ -138,8 +138,8 @@ def test_unit_added(kind, typed, stored):
 def test_dialog_adds_unit_when_cell_left(db, qapp):
     from DataEntry.visit_weather_dialog import VisitWeatherDialog
     d = VisitWeatherDialog(_conn(), {"id": 1, "name": "J", "project": "Proj", "client": "Cl"})
-    d.table.item(0, 3).setText("30 - 32")
-    d.table.item(0, 5).setText("1 - 2")
-    d.table.item(0, 7).setText("1 - 3")
-    assert [d.table.item(0, c).text() for c in (3, 5, 7)] == [
+    d.table.item(0, 4).setText("30 - 32")
+    d.table.item(0, 6).setText("1 - 2")
+    d.table.item(0, 8).setText("1 - 3")
+    assert [d.table.item(0, c).text() for c in (4, 6, 8)] == [
         "30–32 °C", "Beaufort 1–2", "1–3 oktas"]

@@ -63,13 +63,14 @@ def test_headings_and_tables_in_order(world):
     doc, _ = _pack(world)
     assert _headings(doc) == ["Notts Park — 2026", "Survey visits",
                               "Species recorded by group", "Key Species", "Species accounts",
-                              "Broad biotopes", "Specific assemblage types (SATs)",
-                              "Appendix C Species list"]
-    caps = [p.text for p in doc.paragraphs if p.text.startswith(("Table ", "Appendix C Species list,"))]
+                              "Scottish Biodiversity List species", "Broad biotopes",   # VC74: Scotland
+                              "Specific assemblage types (SATs)", "Appendix C Species list",
+                              "Appendix A Conservation status definitions"]
+    caps = [p.text for p in doc.paragraphs if p.text.startswith(("Table ", "Appendix C Species list,", "Appendix A Conservation status definitions,"))]
     assert caps[:3] == ["Table 4.1 Survey visits",
                         "Table 5.1 Species recorded by group (Key Species in brackets)",
                         "Table 5.2 Key Species"]
-    assert caps[-1].startswith("Appendix C")
+    assert caps[-2].startswith("Appendix C") and caps[-1].startswith("Appendix A")
     assert "No broad biotope associations." in _text(doc)     # the fixture holds no biotope data
     assert len(doc.tables) == len(caps)
 
@@ -105,7 +106,7 @@ def test_bracketed_status_appears_bracketed(world):
     sm.set_mark(T_RARE, NAMES[T_RARE], "old")
     doc, _ = _pack(world)
     row = next(r for r in doc.tables[2].rows if NAMES[T_RARE] in r.cells[0].text)
-    status = row.cells[3].text
+    status = row.cells[4].text   # Tier column added at 2
     assert "[" in status and "]" in status
     assert "left out" in _text(doc)                    # the sentence gives the revised figure
 
@@ -113,8 +114,10 @@ def test_bracketed_status_appears_bracketed(world):
 def test_weather_filled_and_blank(world):
     doc, _ = _pack(world)                              # no visit_weather table at all
     rows = [[c.text for c in r.cells] for r in doc.tables[0].rows[1:]]
-    assert [r[0] for r in rows] == ["10 May 2026", "11 June 2026"]
-    assert [r[1] for r in rows] == ["1", "2"] and all(r[2:] == ["", "", ""] for r in rows)
+    # two sites (North, South): one row per day and site (3 Dec 2026)
+    assert [r[:3] for r in rows] == [["10 May 2026", "North", "1"], ["10 May 2026", "South", "1"],
+                                     ["11 June 2026", "North", "2"], ["11 June 2026", "South", "2"]]
+    assert all(r[3:] == ["", "", ""] for r in rows)
     c = sqlite3.connect(str(paths.OBSERVATUM_DB))
     c.execute(WEATHER_DDL)
     c.execute("INSERT INTO visit_weather (project_name, client, date, temperature, wind, cloud) "
@@ -123,7 +126,9 @@ def test_weather_filled_and_blank(world):
     c.close()
     doc, _ = _pack(world, "w.docx")
     rows = [[c.text for c in r.cells] for r in doc.tables[0].rows[1:]]
-    assert rows[0][2:] == ["18 C", "Beaufort 2", "3 oktas"] and rows[1][2:] == ["", "", ""]
+    # a weather row with no site stands for every site of its day
+    assert rows[0][3:] == ["18 C", "Beaufort 2", "3 oktas"] == rows[1][3:]
+    assert rows[2][3:] == ["", "", ""]
 
 
 def test_preview_note_and_visits_from_staged_rows(world):
@@ -137,7 +142,8 @@ def test_preview_note_and_visits_from_staged_rows(world):
     doc, _ = _pack(world, "pv.docx", detail=detail)
     note = [p for p in doc.paragraphs if p.text.startswith("Preview of the uncommitted")]
     assert note and "'Notts job'" in note[0].text and note[0].runs[0].italic
-    assert [r.cells[0].text for r in doc.tables[0].rows[1:]] == ["10 May 2026", "11 June 2026"]
+    assert [r.cells[0].text for r in doc.tables[0].rows[1:]] == ["10 May 2026", "10 May 2026",
+                                                                  "11 June 2026", "11 June 2026"]
     assert "SK 9 9 (one, net; det. B. Jones)" in _text(doc)
     plain_doc, _ = _pack(world, "np.docx")
     assert "Preview of the uncommitted" not in _text(plain_doc)

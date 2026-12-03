@@ -70,6 +70,7 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import paths  # noqa: E402
+from shared.rounding import ratio_half_up  # percentages round half up (3 Dec 2026)
 
 # openpyxl (about 0.15 s to import) is loaded only when a workbook is made (Round 16, D2): the
 # names below are filled in by _load_openpyxl(), which every function that needs them calls first,
@@ -569,9 +570,8 @@ def _survey_where(project_name, client="", survey_year=None):
     """WHERE clause and params for one survey's records in assessment_records."""
     where = "record_type='Commercial' AND project_name=?"
     params = [project_name]
-    if client:
-        where += " AND client=?"
-        params.append(client)
+    where += " AND COALESCE(client,'') = ?"      # a blank client means blank, not "any"
+    params.append(client or "")
     if survey_year:
         where += " AND substr(date,1,4)=?"
         params.append(str(survey_year))
@@ -606,13 +606,16 @@ def _contribution_line(contributions):
             "included in every figure")
 
 
-def _occurrences(tvks, project_name, client="", survey_year=None, preview_rows=None):
+def _occurrences(tvks, project_name, client="", survey_year=None, preview_rows=None, merged=None):
     """{tvk: 'Recorded from <sites> in <months>.'} generated from the records.
 
     The reusable profile is stored; the site-specific sentence is generated,
     because it differs per assessment. Published accounts always close with one.
     A species with contributed records names the contributor (backlog E21).
+    merged: {s.l. / aggregate TVK: species TVK} (the analysis's merged_tvks): records under
+    the broad name count for the species they are counted as (review 2 Dec 2026).
     """
+    merged = merged or {}
     if not tvks:
         return {}
     out = {}
@@ -636,6 +639,7 @@ def _occurrences(tvks, project_name, client="", survey_year=None, preview_rows=N
               "August", "September", "October", "November", "December"]
     grouped = {}
     for tvk, site, sub, dt, qty, contributor in rows:
+        tvk = merged.get(tvk, tvk)
         if tvk not in tvks:
             continue
         g = grouped.setdefault(tvk, {"places": set(), "months": set(), "n": 0,
@@ -825,21 +829,21 @@ def _sheet_summary(wb, result, detail, project, stamp):
         ("Key Species", len(keys),
          "Rare, scarce, threatened or near threatened conservation status, "
          "plus Species of Principal Importance."),
-        ("% Key Species", f"{round(len(keys) / total * 100, 1)}%",
+        ("% Key Species", f"{ratio_half_up(len(keys), total, 100, 1)}%",
          "Compare with surveys of similar effort. About 10% is commonly treated "
          "as indicating potential national significance."),
         ("Key Species (status only)", len(status_only),
          "Rarity and threat statuses only. Species of Principal Importance and "
          "protected species without such a status are left out; report them "
          "separately."),
-        ("% Key Species (status only)", f"{round(len(status_only) / total * 100, 1)}%",
+        ("% Key Species (status only)", f"{ratio_half_up(len(status_only), total, 100, 1)}%",
          "Comparable between surveys whatever the priority lists."),
         *([("Key Species (status only, revised)", so_rev, revised_note),
-           ("% Key Species (status only, revised)", f"{round(so_rev / total * 100, 1)}%",
+           ("% Key Species (status only, revised)", f"{ratio_half_up(so_rev, total, 100, 1)}%",
             revised_note)] if any_bracketed else []),
         ("Rare Key Species", len(rare),
          "Red Data Book, IUCN Threatened, Data Deficient, or Nationally Rare."),
-        ("% Rare Key Species", f"{round(len(rare) / total * 100, 1)}%",
+        ("% Rare Key Species", f"{ratio_half_up(len(rare), total, 100, 1)}%",
          "More than 1% is commonly treated as indicating potential national "
          "significance."),
         *([("Rare Key Species (revised)", rare_rev, revised_note)] if any_bracketed else []),
@@ -852,7 +856,7 @@ def _sheet_summary(wb, result, detail, project, stamp):
         (None, None, None),
         ("Species Quality Index (SQI)", _sqi_cell(result.overall_sqi),
          f"{_sqi_arith(result.overall_sqi)}. "
-         f"Pantheon does not trust an SQI below {SQI_MIN_SPECIES}."),
+         f"An SQI from fewer than {SQI_MIN_SPECIES} scoring species is not reliable."),
         ("What the SQI means", "", SQI_SCALE),
         ("Stenotopic species (in SATs)", _stenotopic(result),
          "Species restricted to specific assemblage types, each counted once "
@@ -927,7 +931,8 @@ def _sheet_key_species(wb, result, project, stamp):
     account_problems = []
     profiles = _profiles(tvks, account_problems)
     occurrences = _occurrences(tvks, stamp["project_name"], stamp["client"],
-                               stamp["survey_year"], stamp.get("preview_rows"))
+                               stamp["survey_year"], stamp.get("preview_rows"),
+                               getattr(result, "merged_tvks", None))
     br = _bracket_for(stamp)
 
     # Taxonomic order within each tier, as the subtitle says (backlog E19).
@@ -1072,7 +1077,7 @@ def _sheet_habitats(wb, result, refs):
         tot = refs["biotope"].get(bio, 0)
         s = bio_sqi.get(bio)
         ws.append([bio, "", n, _sqi_n(s), _sqi_cell(s),
-                   f"{round(n / tot * 100, 1)}%" if tot else "-"])
+                   f"{ratio_half_up(n, tot, 100, 1)}%" if tot else "-"])
         ws.cell(row=ws.max_row, column=1).font = BOLD
 
         habs = pair_counts.get(bio, {})
@@ -1081,7 +1086,7 @@ def _sheet_habitats(wb, result, refs):
             htot = refs["habitat"].get(hab, 0)
             hs = pair_sqi.get(bio, {}).get(hab)
             ws.append(["", hab, hn, _sqi_n(hs), _sqi_cell(hs),
-                       f"{round(hn / htot * 100, 1)}%" if htot else "-"])
+                       f"{ratio_half_up(hn, htot, 100, 1)}%" if htot else "-"])
 
     r = ws.max_row + 2
     ws.cell(row=r, column=1,
@@ -1115,14 +1120,14 @@ def _sheet_assemblages(wb, result, refs, thresholds):
         s = sat_sqi.get(sat)
         tot = refs["sat"].get(sat, 0)
         fct = thresholds.get(sat)
-        ptt = round(n / fct * 100) if fct else None
+        ptt = ratio_half_up(n, fct) if fct else None
         if fct:
             cond = ("Favourable" if n >= fct else "Unfavourable") + \
                    f" — {n} {spp(n)}, threshold {fct}"
         else:
             cond = f"{n} {spp(n)}, no threshold published"
         ws.append([sat, n, _sqi_n(s), _sqi_cell(s),
-                   f"{round(n / tot * 100, 1)}%" if tot else "-",
+                   f"{ratio_half_up(n, tot, 100, 1)}%" if tot else "-",
                    fct or "-", f"{ptt}%" if ptt is not None else "-", cond])
         if ptt is not None:
             row = ws.max_row
@@ -1148,10 +1153,10 @@ def _sheet_saproxylic(wb, detail):
     """Saproxylic SQI and IEC (backlog E7). Only written when listed species occur."""
     _load_openpyxl()
     try:
-        from Examen.saproxylic import assess, band_text
+        from Examen.saproxylic import assess, band_text, detail_taxa
     except ImportError:  # pragma: no cover
-        from saproxylic import assess, band_text
-    sap = assess(getattr(detail, "species_list", None) or [])
+        from saproxylic import assess, band_text, detail_taxa
+    sap = assess(detail_taxa(detail))
     if not sap.n_scored and not sap.n_iec:
         return None
     ws = wb.create_sheet("Saproxylic")
@@ -1228,8 +1233,9 @@ def _sheet_compartments(wb, result, detail, project, jurisdiction):
         return None
     flagged = "; ".join(r.name for r in res.flagged)
     return _sheet_table(wb, "Compartments", "Compartments",
-                        f"{len(res.rows)} compartments from the records' sub-locations. "
-                        f"Threshold {res.threshold_pct:g}% of records"
+                        f"{len(res.rows)} compartments from the records' "
+                        + ("sites and sub-locations. " if res.several_sites else "sub-locations. ")
+                        + f"Threshold {res.threshold_pct:g}% of records"
                         + (f"; below it: {flagged}." if flagged else "; none below it."),
                         res.table(), [24, 10, 12, 10, 12, 9, 10, 9, 22],
                         bold_rows=(cp.COMBINED,))
@@ -1375,13 +1381,23 @@ def _not_counted_line(result):
     """[("Not counted", sentence)] when taxa that are not invertebrates were left out of the
     species figures (shared.invertebrate_filter), else []."""
     left = getattr(result, "non_invertebrates", None) or {}
-    if not left:
+    above = getattr(result, "not_species", None) or {}
+    if not left and not above:
         return []
-    n = len(left)
-    names = ", ".join(sorted({str(v) for v in left.values()}, key=str.lower))
-    return [("Not counted", f"{n} non-invertebrate taxa recorded incidentally are not counted: {names}."
-             if n != 1 else
-             f"1 non-invertebrate taxon recorded incidentally is not counted: {names}.")]
+    parts = []
+    if left:
+        n = len(left)
+        names = ", ".join(sorted({str(v) for v in left.values()}, key=str.lower))
+        parts.append(f"{n} non-invertebrate taxa recorded incidentally are not counted: {names}."
+                     if n != 1 else
+                     f"1 non-invertebrate taxon recorded incidentally is not counted: {names}.")
+    if above:                 # Wil, 2 Dec 2026: a genus or an aggregate is not a species
+        n = len(above)
+        names = ", ".join(sorted({str(v) for v in above.values()}, key=str.lower))
+        parts.append(f"{n} name{'s' if n != 1 else ''} not identified to species (genus only "
+                     f"or an aggregate) {'are' if n != 1 else 'is'} not counted as "
+                     f"species: {names}.")
+    return [("Not counted", " ".join(parts))]
 
 
 def zero_sqs_text(result, detail):

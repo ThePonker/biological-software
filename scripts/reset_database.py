@@ -679,6 +679,20 @@ def _ensure_app_schema(conn):
     # entry_staging.keep_flag (Make specimens, 25 Nov 2026): added by the app's own ensure_schema
     from DataEntry import staging_repo as _staging_repo
     _staging_repo.ensure_schema(conn)
+    # People list, Sensitive species, visit weather (site in its key), the Excursio import's
+    # tables and entry_jobs.folder: today's live schema (review 3 Dec 2026: the fresh database
+    # had fallen behind again)
+    from shared import people as _people, sensitive_species as _ss, visit_weather as _vw
+    from DataEntry import import_store as _ist
+    conn.execute(_people.CREATE_PEOPLE)
+    conn.execute(_people.CREATE_SPELLINGS)
+    if not _ss.tables_ready(conn):
+        conn.execute(_ss.CREATE_TABLE)
+    if not _vw._has_table(conn):
+        conn.execute(_vw.CREATE_WITH_SITE.format(name="visit_weather"))
+    _ist.create_missing(conn)
+    if not _ist.folder_column_ready(conn):
+        _ist.add_folder_column(conn)
     # idx_scheme_tvk_vc_date (scripts/add_filter_indexes.py)
     import add_filter_indexes as _idx
     for name, table, cols, _why in _idx.INDEXES:

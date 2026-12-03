@@ -225,7 +225,7 @@ def test_derived_sqs_is_flagged(dbs):
 # ---- two TVKs, one species (EXA14) and the counts (EXA4 / EXA5) --------------------
 
 def test_two_tvks_one_species(dbs):
-    r = dbs.svc.analyse([X, XSL, Y, YAGG, B], {X: "Xan ped", Y: "Yota sp", B: "Beta two"})
+    r = dbs.svc.analyse([X, XSL, Y, YAGG, B], {X: "Xan ped", Y: "Yota spinosa", B: "Beta two"})
     assert r.total_species == 3
     assert r.merged_tvks == {XSL: X, YAGG: Y}
     assert r.sqs_by_tvk[X] == 1                       # the species' own score (J2)

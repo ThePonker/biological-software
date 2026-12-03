@@ -57,33 +57,94 @@ def _query(sql_tail, cols, scope):
         return []
 
 
-def visit_dates(scope) -> list:
-    """[(iso date, visit number text)] in date order, one per distinct date."""
-    _, _, _, preview = scope
-    if preview is not None:
-        pairs = [(r[2], r[10]) for r in preview if r[2]]
+def _weather_keyed(weather) -> dict:
+    """{(date, site): fields} from visit_weather.weather_rows, or from the older
+    {date: fields} (site '')."""
+    out = {}
+    for k, v in (weather or {}).items():
+        out[k if isinstance(k, tuple) else (k, "")] = v
+    return out
+
+
+def _site(v) -> str:
+    return " ".join(str(v or "").split())
+
+
+def _visits(scope, weather=None):
+    """([(iso date, site, visit number text)], several). One row per day the survey's own
+    records were made (a collaborator's contributed records are not visits) or that has
+    weather saved for it in the survey year (a trap-setting day with no records still counts;
+    3 Dec 2026). Sites are compared ignoring case and spacing; site is the day's real site
+    (for the weather), or '' when there is none. several: some day has more than one site
+    (doc 92 section 4.1), so the table shows a Site column and a row per day and site."""
+    name, client, year, preview = scope
+    if preview is not None:          # the job's rows and the survey's own (not contributed)
+        triples = [(r[2], r[3], r[10]) for r in preview
+                   if r[2] and not (len(r) > 11 and r[11])]
     else:
-        pairs = _query("AND date IS NOT NULL AND date != ''", "date, visit_number", scope)
-    seen = {}
-    for d, v in pairs:
-        nums = seen.setdefault(d, [])
+        triples = _query("AND date IS NOT NULL AND date != '' AND origin = 'own'",
+                         "date, site_name, visit_number", scope)
+    days, shown = {}, {}
+    for d, site, v in triples:
+        k = (d, _site(site).casefold())
+        shown.setdefault(k[1], _site(site))
+        nums = days.setdefault(k, [])
         v = str(v or "").strip()
         if v and v not in nums:
             nums.append(v)
-    return [(d, ", ".join(sorted(nums))) for d, nums in sorted(seen.items())]
+    for (d, site) in _weather_keyed(weather):
+        if d and (not year or str(d).startswith(str(year))):
+            k = (d, _site(site).casefold())
+            shown.setdefault(k[1], _site(site))
+            days.setdefault(k, [])
+    per_day = {}
+    for d, s in days:
+        if s:
+            per_day.setdefault(d, set()).add(s)
+    several = any(len(v) > 1 for v in per_day.values())
+    if not several:                                   # one site a day: one row per day
+        merged = {}
+        for (d, _s), nums in days.items():
+            have = merged.setdefault(d, [])
+            have += [n for n in nums if n not in have]
+        one = {d: next(iter(per_day.get(d, {""}))) for d in merged}
+        return [(d, shown.get(one[d], ""), ", ".join(sorted(n))) for d, n in sorted(merged.items())], False
+    # several sites: a weather row with no site stands for the day, not for a site of its own
+    keep = {k: n for k, n in days.items() if k[1] or k[0] not in per_day}
+    return [(d, shown.get(s, ""), ", ".join(sorted(n))) for (d, s), n in sorted(keep.items())], True
+
+
+def visit_dates(scope, weather=None) -> list:
+    """[(iso date, site, visit number text)] in date order (see _visits)."""
+    return _visits(scope, weather)[0]
 
 
 def visit_table(scope, weather) -> list:
-    """Rows for Table 4.1: date, visit number, temperature, wind, cloud ('' where none); each
-    weather cell is "start → end" when an end reading is held. Times are not shown."""
+    """Rows for Table 4.1: date, (site, when a day has several,) visit number,
+    temperature, wind, cloud ('' where none); each weather cell is "start -> end" when an end
+    reading is held. Times are not shown. `weather` is visit_weather.weather_rows (or the
+    older {date: fields}). Each row's weather is its own site's, else the day's row with no
+    site (shared.visit_weather.for_visit)."""
+    from shared.visit_weather import for_visit
+    keyed = _weather_keyed(weather)
+    visits, many = _visits(scope, keyed)
     out = []
-    for d, v in visit_dates(scope):
-        w = weather.get(d, {})
-        out.append([long_date(d), v,
-                    start_end_text(w.get("temperature", ""), w.get("temperature_end", "")),
-                    start_end_text(w.get("wind", ""), w.get("wind_end", "")),
-                    start_end_text(w.get("cloud", ""), w.get("cloud_end", ""))])
+    for d, site, v in visits:
+        w = for_visit(keyed, d, site)
+        out.append([long_date(d)] + ([site] if many else []) + [
+            v,
+            start_end_text(w.get("temperature", ""), w.get("temperature_end", "")),
+            start_end_text(w.get("wind", ""), w.get("wind_end", "")),
+            start_end_text(w.get("cloud", ""), w.get("cloud_end", ""))])
     return out
+
+
+def visit_heads(rows) -> tuple:
+    """(headings, column widths in cm) for Table 4.1 rows from visit_table."""
+    if rows and len(rows[0]) == 6:
+        return (["Date", "Site", "Visit", "Temperature", "Wind", "Cloud"],
+                [3.4, 3.0, 1.4, 3.0, 3.0, 2.6])
+    return ["Date", "Visit", "Temperature", "Wind", "Cloud"], [4, 1.8, 3.4, 3.4, 3.4]
 
 
 _WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
@@ -179,8 +240,11 @@ def record_sentence(records) -> str:
     return f"Recorded {body}."
 
 
-def records_by_tvk(tvks, scope) -> dict:
-    """{tvk: one sentence} in date order (see record_sentence), from the same records as before."""
+def records_by_tvk(tvks, scope, merged=None) -> dict:
+    """{tvk: one sentence} in date order (see record_sentence), from the same records as before.
+    merged: {s.l. / aggregate TVK: species TVK}: records under the broad name join the
+    species they are counted as (review 2 Dec 2026)."""
+    merged = merged or {}
     _, _, _, preview = scope
     if preview is not None:
         rows = [(r[1], r[2], r[7], r[8], r[5], r[9]) for r in preview if r[1]]
@@ -189,6 +253,7 @@ def records_by_tvk(tvks, scope) -> dict:
                       "species_tvk, date, grid_ref, method, quantity, determiner", scope)
     by = {}
     for tvk, d, grid, method, qty, det in sorted(rows, key=lambda r: (r[1] or "", r[0] or "")):
+        tvk = merged.get(tvk, tvk)
         if tvk in tvks:
             by.setdefault(tvk, []).append((d, grid, method, qty, det))
     return {tvk: record_sentence(recs) for tvk, recs in by.items()}
@@ -245,12 +310,100 @@ def key_sentence(rep) -> str:
     if rev != so:
         s += (f"; {rev} ({rev_pct}) when species whose status is likely to be downgraded "
               "(shown in square brackets) are left out")
+    rare = figure(rep, "Rare Key Species", 0)       # the Summary's own figure (telfer_tier)
+    if isinstance(rare, (int, float)) and rare >= 1:
+        s += (f", of which {rare} {'is a Rare Key Species' if rare == 1 else 'are Rare Key Species'}")
     s += "."
     texts = [plain(x[0]) for x in rep["figures"]] + [plain(b[0]) for b in rep["basis"]] + \
         [plain(a) for a in rep["attribution"]]
     if UNCHECKED_NOTE in texts:       # the workbook could not check the marks against Codex
         s += " " + UNCHECKED_NOTE
     return s
+
+
+def _status_parts(cell) -> list:
+    """[(code, applies)] of a Key Species status cell (plain text or the workbook's rich parts);
+    square brackets (a status marked as likely to be downgraded) are dropped."""
+    if isinstance(cell, list):
+        pieces = [(t, a) for t, a in cell if t.strip(" ,")]
+    else:
+        pieces = [(t, True) for t in str(cell or "").split(",")]
+    out = []
+    for t, a in pieces:
+        code = " ".join(t.strip(" ,").strip("[]").split())
+        if code:
+            out.append((code, a))
+    return out
+
+
+def status_definition_rows(key_rows, col) -> list:
+    """Appendix A rows [code, meaning] for the codes in the Key Species table's status column
+    `col`, in order of first appearance; meaning '' where the suite holds no name for the code."""
+    from Examen.presentation import status_name
+    seen, out = set(), []
+    for r in key_rows:
+        for code, _ in _status_parts(r[col] if col < len(r) else ""):
+            if code not in seen:
+                seen.add(code)
+                name = status_name(code)
+                out.append([code, "" if name == code else name])
+    return out
+
+
+# The priority list that applies in each country (codex_repository's labels): its code in the
+# status cell, and the heading the report pack gives it (review 3 Dec 2026: Wales has S7).
+PRIORITY_LISTS = {
+    "England": ("S41", "Species of Principal Importance (Section 41, NERC Act 2006)"),
+    "Wales": ("Wales S7", "Species of Principal Importance (Section 7, Environment (Wales) Act 2016)"),
+    "Scotland": ("SBL", "Scottish Biodiversity List species"),
+    "Northern Ireland": ("NI Priority", "Northern Ireland Priority Species"),
+}
+
+
+def priority_list(jurisdiction) -> tuple:
+    """(status code, caption) of the survey country's priority list; England's by default."""
+    return PRIORITY_LISTS.get(jurisdiction or "England", PRIORITY_LISTS["England"])
+
+
+def spi_rows(key_rows, i, jurisdiction="England") -> list:
+    """Table rows [species, common name, status] of Key Species on the survey country's priority
+    list, where it applies ('S41' in England, 'Wales S7' in Wales...; 'S41 (research only)' is
+    not one). i: column index of each KEY_TABLE name."""
+    code = priority_list(jurisdiction)[0]
+    out = []
+    for r in key_rows:
+        parts = _status_parts(r[i["Conservation status"]])
+        if any(c == code and a for c, a in parts):
+            out.append([plain(r[i["Species"]]), plain(r[i["Common name"]]),
+                        plain(r[i["Conservation status"]])])
+    return out
+
+
+def surveyors(scope) -> list:
+    """The survey's own recorders, one name each by the People list's standard name (as written
+    when the list is absent or does not know them), sorted and without repeats. A preview's rows
+    carry no recorder, so it gives []."""
+    if scope[3] is not None:
+        return []
+    rows = _query("AND origin = 'own' AND recorder IS NOT NULL AND recorder != ''",
+                  "recorder", scope)
+    from shared import people
+    from shared.people_split import split_people
+    known = people.People()
+    try:
+        c = sqlite3.connect(f"file:{paths.OBSERVATUM_DB}?mode=ro", uri=True)
+        try:
+            known = people.People.load(c)
+        finally:
+            c.close()
+    except sqlite3.Error:
+        pass
+    names = set()
+    for (text,) in rows:
+        for part in split_people(text):
+            pid = known.by_key.get(people.spelling_key(part))
+            names.add(known.names[pid] if pid in known.names else part)
+    return sorted(names)
 
 
 def benchmark_sentence(summary, site_pct) -> str:

@@ -11,10 +11,12 @@ so it can be exercised against a stand-in on machines without Observatum's src.
 from __future__ import annotations
 
 import csv
+import sqlite3
 from typing import Optional, Dict
 
 from DataEntry import staging_repo as repo
 from DataEntry.write_service import _ALLOWED_FIELDS, CERTAINTY
+from shared.project_names import tidy_name
 from shared.vc_rule import vc_for_grid_ref
 
 
@@ -137,8 +139,8 @@ def build_kwargs_from_row(row: Dict, job: Dict, embargo_until: Optional[str] = N
         "method": row.get("method") or None,
         "comment": (row.get("comment") or "").strip() or None,
         "record_type": mode,
-        "project_name": ((job.get("project") or "").strip() or None) if is_commercial else None,
-        "client": ((job.get("client") or "").strip() or None) if is_commercial else None,
+        "project_name": tidy_name(job.get("project")) if is_commercial else None,
+        "client": tidy_name(job.get("client")) if is_commercial else None,
         "embargo_until": (embargo_until or None) if is_commercial else None,
         # The iRecord export excludes a record only when embargo_status is 'Active' AND
         # embargo_until is in the future: both are written in the one create (R12 M1)
@@ -266,6 +268,15 @@ def is_blank_row(row: Dict) -> bool:
 DOUBLE_KEY = ("species_name", "date", "grid_ref", "method", "trap_number", "sex", "stage")
 
 
+def double_key(row: Dict) -> tuple:
+    """The "same entry twice" key of a row. A blank sex counts as "Not recorded" (the key only;
+    the stored value is unchanged)."""
+    vals = {k: str(row.get(k) or "").strip().lower() for k in DOUBLE_KEY}
+    if not vals["sex"]:
+        vals["sex"] = "not recorded"
+    return tuple(vals[k] for k in DOUBLE_KEY)
+
+
 def uksi_names_for_rows(rows, uksi_path=None) -> Dict[str, set]:
     """{tvk: UKSI's names for it} for the rows' TVKs, for precommit_issues' name/TVK check
     (shared.taxon_groups.names_for_tvks). Raises on a UKSI failure; the caller skips the check."""
@@ -340,7 +351,7 @@ def precommit_issues(rows, uksi_names: Optional[Dict[str, set]] = None) -> Dict[
         for field in ("stage", "method", "sex"):
             if off_list(field, row.get(field)):
                 issues[f"{field} not on its list"].append(n)
-        key = tuple(str(row.get(k) or "").strip().lower() for k in DOUBLE_KEY)
+        key = double_key(row)
         if key in seen:
             issues["double"].append((n, seen[key]))
         else:
@@ -448,8 +459,11 @@ def _staged_vc_fits(vc_service, grid_ref, staged_vc) -> bool:
 
 def commit_job(db, model, conn, job: Dict, embargo_until: Optional[str] = None,
                observation_cls=None, taxonomy: Optional[Dict] = None, uksi_path=None,
-               vc_service=None) -> Dict:
+               vc_service=None, only_ids=None) -> Dict:
     """Write eligible staging rows into observations; delete the committed ones.
+
+    only_ids: when given (staging row ids), only those rows are considered; the rest of the
+    job is left exactly as it is (default None = every row).
 
     Rows missing species or date, or with an unreadable date, are left in staging and
     reported. taxonomy ({tvk: ...}, shared.taxon_groups.taxonomy_for_tvks) is looked up
@@ -496,8 +510,12 @@ def commit_job(db, model, conn, job: Dict, embargo_until: Optional[str] = None,
     taxonomy_error = None
     from DataEntry import date_utils
     from datetime import datetime
-    batch = 'DataEntry batch ' + datetime.now().isoformat(timespec='seconds')
+    # the job's id goes in the stamp so "has this job committed?" is exact (has_committed; 3 Dec)
+    batch = 'DataEntry batch ' + datetime.now().isoformat(timespec='seconds') + f" job {job['id']}"
     rows = repo.fetch_rows(conn, job["id"])
+    if only_ids is not None:
+        wanted = set(only_ids)
+        rows = [r for r in rows if r["id"] in wanted]
     blank_ids = []                 # spare grid lines (nothing typed): cleared after the commit
     no_species_rows = []           # grid row numbers with something typed but no species
     committed_rows = []            # (staging row, new observation id) -- A3's iRecord file
@@ -682,7 +700,8 @@ def export_and_discard(conn, job: Dict, filepath: str, columns) -> int:
     n = export_job(conn, job, filepath, columns)
     _clear_rows(conn, job)
     if not repo.is_personal(job):
-        repo.update_job(conn, job["id"], status="exported")
+        # a partly committed job stays "committed", as Discard does (F128)
+        repo.update_job(conn, job["id"], status="committed" if has_committed(conn, job) else "exported")
     return n
 
 
@@ -698,12 +717,33 @@ def _note_on_job(conn, job: Dict, stamp: str) -> None:
 
 
 def has_committed(conn, job: Dict) -> bool:
-    """True once a commit has written any of this job's records (stamped from 30 Nov 2026)."""
+    """THE rule for "has this job committed anything?" (Discard, Export-and-clear, the widget):
+    true if the job's notes carry a commit stamp (from 30 Nov 2026), OR records carry this job's
+    batch stamp ("DataEntry batch <time> job <id>", from 3 Dec 2026), OR -- for commits made
+    before either existed -- Data Entry batches with no job id for the job's project and client
+    were written after the job was created. Records from the import wizard or from jobs made
+    later are never counted (review 3 Dec 2026)."""
     row = conn.execute("SELECT notes FROM entry_jobs WHERE id = ?", (job["id"],)).fetchone()
     note = (row[0] if row else job.get("notes")) or ""
     import re
     stamp = re.compile(rf"^{COMMITTED_NOTE} \d+ on \d{{2}}/\d{{2}}/\d{{4}}")
-    return any(stamp.match(part.strip()) for part in note.split("|"))
+    if any(stamp.match(part.strip()) for part in note.split("|")):
+        return True
+    try:
+        if conn.execute("SELECT 1 FROM observations WHERE import_notes LIKE ? LIMIT 1",
+                        (f"DataEntry batch % job {job['id']}",)).fetchone():
+            return True
+        if not (job.get("project") and (job.get("mode") or "").lower().startswith("comm")):
+            return False
+        made = conn.execute("SELECT created_at FROM entry_jobs WHERE id = ?", (job["id"],)).fetchone()
+        made = str((made[0] if made else job.get("created_at")) or "").replace(" ", "T")
+        return conn.execute(
+            "SELECT 1 FROM observations WHERE record_type='Commercial' AND project_name=? "
+            "AND COALESCE(client,'')=? AND import_notes LIKE 'DataEntry batch %' "
+            "AND import_notes NOT LIKE '% job %' AND substr(import_notes, 17, 19) >= ? LIMIT 1",
+            (job["project"], job.get("client") or "", made[:19])).fetchone() is not None
+    except sqlite3.Error:
+        return False
 
 
 def discard_job(conn, job: Dict) -> int:

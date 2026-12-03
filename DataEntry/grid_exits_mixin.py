@@ -63,6 +63,10 @@ class GridExitsMixin:
         ) != QMessageBox.StandardButton.Yes:
             return
         summary = None
+        if self._is_commercial():
+            # the chosen embargo (or none) is kept on the job: offered again next time
+            repo.update_job(self._conn, self._job_id, embargo_until=embargo)
+            self._job["embargo_until"] = embargo
         try:
             summary = self._commit_cb(self._job_id, embargo)
         except Exception as e:

@@ -627,3 +627,15 @@ process-wide switch is undone by a fixture (`tests/conftest.py`).
 **Native crashes: ask Windows which file failed.** When the crash log says "no Python frame",
 `Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 3 | Format-List
 TimeCreated, Message` names the faulting DLL (it found `Qt6GraphsWidgets.dll`, F107).
+
+## Added 3 Dec 2026
+- A genus-only, higher-rank or aggregate name is never counted as a species in an assessment
+  (`shared/record_kinds.NOT_A_SPECIES`); an s.l. name is a species (folded into its s.s.).
+- Every percentage in Examen and the reports rounds half up from the exact fraction
+  (`shared/rounding.ratio_half_up`), as SQI does.
+- A field added to an Observatum edit dialog that the iRecord sync also writes must join
+  `shared/sync_conflicts.CONFLICT_FIELDS`, or the next sync silently undoes the edit.
+- Renaming a project, client or site leaves weather behind unless it goes through
+  `shared/project_rename.py` (or Data Entry's Edit details, which offers to move it).
+- The nightly backup prune's `os.remove` is the one deliberate exception to "never delete"
+  (documented in Backups.md).

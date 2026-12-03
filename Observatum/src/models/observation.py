@@ -137,6 +137,11 @@ class Observation:
     # Where the record came from other than iRecord/NBN (shared/data_reference.py)
     data_reference: Optional[str] = None
 
+    # Survey columns: the area within the site, the trap, the visit (shown from 3 Dec 2026)
+    sub_location: Optional[str] = None
+    trap_number: Optional[str] = None
+    visit_number: Optional[str] = None
+
     # iRecord sync
     observatum_key: Optional[str] = None
     irecord_key: Optional[str] = None
@@ -416,7 +421,7 @@ class ObservationModel:
             # Occurrence
             sex=get_col('sex'),
             stage=get_col('stage'),
-            quantity=get_col('quantity', 1) or 1,
+            quantity=get_col('quantity', 1),     # NULL stays NULL (review 3 Dec)
             individual_count=get_col('individual_count'),
             organism_quantity=get_col('organism_quantity'),
             organism_quantity_type=get_col('organism_quantity_type'),
@@ -440,6 +445,10 @@ class ObservationModel:
             embargo_status=get_col('embargo_status'),
             embargo_until=get_col('embargo_until'),
             import_notes=get_col('import_notes'),
+            data_reference=get_col('data_reference'),
+            sub_location=get_col('sub_location'),
+            trap_number=get_col('trap_number'),
+            visit_number=get_col('visit_number'),
             # Metadata
             licence=get_col('licence'),
             rights_holder=get_col('rights_holder'),

@@ -89,9 +89,12 @@ def irecord_row(row: Dict, accepted: Optional[Set[str]] = None) -> List[str]:
             t("method"), t("comment")]
 
 
-def write_irecord_csv(rows: List[Dict], filepath: str, accepted: Optional[Set[str]] = None) -> int:
-    """Write the rows that carry a species to an iRecord bulk-import CSV; return how many."""
-    recs = [r for r in rows if _has_species(r)]
+def write_irecord_csv(rows: List[Dict], filepath: str, accepted: Optional[Set[str]] = None,
+                      sensitive=None) -> int:
+    """Write the rows that carry a species to an iRecord bulk-import CSV; return how many.
+    Rows of a sensitive species (shared/sensitive_species.SensitiveList) are never written."""
+    from shared.sensitive_species import hold_back
+    recs, _held = hold_back([r for r in rows if _has_species(r)], sensitive)
     with open(filepath, "w", newline="", encoding="utf-8-sig") as f:   # BOM: Excel-safe
         w = csv.writer(f)
         w.writerow(IRECORD_COLUMNS)
@@ -103,10 +106,15 @@ def write_irecord_csv(rows: List[Dict], filepath: str, accepted: Optional[Set[st
 KEY_COLUMN = "External key"
 
 
-def write_committed_csv(db, committed_rows, filepath: str, accepted: Optional[Set[str]] = None) -> int:
+def write_committed_csv(db, committed_rows, filepath: str, accepted: Optional[Set[str]] = None,
+                        sensitive=None) -> int:
     """A3: the iRecord CSV for rows just committed: each staging row as irecord_row writes it,
     plus its new record's Observatum key as "External key". db: anything with execute_main.
-    Returns how many were written. Raises if a committed record has no key."""
+    Returns how many were written. Raises if a committed record has no key. Rows of a sensitive
+    species are left out (the list is read through db.execute_main unless one is passed)."""
+    from shared.sensitive_species import SensitiveList
+    if sensitive is None:
+        sensitive = SensitiveList.load_via(db.execute_main)
     ids = [new_id for _row, new_id in committed_rows]
     keys = {}
     for i in range(0, len(ids), 900):
@@ -125,9 +133,13 @@ def write_committed_csv(db, committed_rows, filepath: str, accepted: Optional[Se
     with open(filepath, "w", newline="", encoding="utf-8-sig") as f:   # BOM: Excel-safe
         w = csv.writer(f)
         w.writerow(IRECORD_COLUMNS + (KEY_COLUMN,))
+        n = 0
         for row, new_id in committed_rows:
+            if sensitive.is_sensitive(row.get("species_tvk"), row.get("species_name")):
+                continue
             w.writerow(irecord_row(row, accepted) + [keys[new_id]])
-    return len(committed_rows)
+            n += 1
+    return n
 
 
 def export_job(conn, job: Dict, filepath: str, uksi_path=None) -> Dict:
@@ -137,7 +149,8 @@ def export_job(conn, job: Dict, filepath: str, uksi_path=None) -> Dict:
     'Personal' job is renamed 'Personal - exported <date>' so a fresh standing job takes
     its place (ensure_personal_job). Refuses while any row is marked To check: the exported job
     would hold them where no later step reaches them (review 16 Oct 2026). Returns {written,
-    tvk_check, name, left_out (always 0)}."""
+    tvk_check, name, left_out (always 0), sensitive_held (rows of sensitive species,
+    never written)}."""
     from DataEntry.commit_service import is_flagged
     if repo.is_test_copy(job):
         raise ValueError("this is a test copy of a job: it cannot be exported for iRecord.")
@@ -159,12 +172,24 @@ def export_job(conn, job: Dict, filepath: str, uksi_path=None) -> Dict:
         accepted = accepted_tvks((r.get("species_tvk") for r in rows), uksi_path)
     except Exception as e:
         accepted, tvk_check = set(), f"UKSI could not be read ({e}) -- TVKs left blank"
-    n = write_irecord_csv(rows, filepath, accepted)
+    from shared.sensitive_species import SensitiveList, hold_back
+    sens = SensitiveList.load(conn)          # empty when the table is missing
+    sent, sensitive_held = hold_back([r for r in rows if _has_species(r)], sens)
+    if not sent:
+        raise ValueError(f"all {sensitive_held} record(s) are of sensitive species, which are never "
+                         "sent to iRecord: nothing to export.")
+    n = write_irecord_csv(rows, filepath, accepted, sens)
     today = date.today().isoformat()
     # the export note goes first (entry_grid reads how the notes start); earlier notes, such as
     # a commit stamp (F128), are kept after it
     old_note = (job.get("notes") or "").strip()
     stamp = f"Exported for iRecord {today}: {n} record(s) to {filepath}"
+    held_ids = [r["id"] for r in rows if _has_species(r) and r.get("id") is not None
+                and sens.is_sensitive(r.get("species_tvk"), r.get("species_name"))]
+    if held_ids:
+        # which rows were NOT sent, decided now -- the return check reads this, never the list as
+        # it stands later (a species added afterwards was sent; review 2 Dec 2026)
+        stamp += f"; {HELD_MARK} {','.join(str(i) for i in held_ids)}"
     fields = {"status": repo.AWAITING_IRECORD,
               "notes": f"{stamp} | {old_note}" if old_note else stamp}
     name = job.get("name") or ""
@@ -172,10 +197,20 @@ def export_job(conn, job: Dict, filepath: str, uksi_path=None) -> Dict:
         name = f"{repo.PERSONAL_JOB_NAME} – exported {date_utils.to_display(today)}"
         fields["name"] = name
     repo.update_job(conn, job["id"], **fields)
-    return {"written": n, "tvk_check": tvk_check, "name": name, "left_out": held}
+    return {"written": n, "tvk_check": tvk_check, "name": name, "left_out": held,
+            "sensitive_held": sensitive_held}
 
 
 # ---------------------------------------------------------------- the return check
+
+HELD_MARK = "held back (sensitive):"
+_HELD_RE = re.compile(re.escape(HELD_MARK) + r"\s*([\d,]+)")
+
+
+def held_back_ids(job: Dict) -> Set[int]:
+    """Staging row ids the iRecord export held back as sensitive, from the job's export note."""
+    m = _HELD_RE.search(job.get("notes") or "")
+    return {int(x) for x in m.group(1).split(",") if x.strip()} if m else set()
 
 def _grid(v) -> str:
     return re.sub(r"\s+", "", str(v or "")).upper()
@@ -239,8 +274,22 @@ def match_return(rows: List[Dict], observations: List[Dict]) -> Dict:
 
 def check_return(conn, job: Dict) -> Dict:
     """match_return() for a job against observatum.db's records that carry an iRecord ID
-    (read only)."""
-    rows = repo.fetch_rows(conn, job["id"])
+    (read only). Rows the export held back as sensitive were never sent, so they are not expected
+    back: they are returned as res["kept_here"] (row dicts) for the caller to commit to
+    Observatum. Which rows those are is read from the export note (held_back_ids), as decided
+    at export -- not from the list as it stands now, so a species added since (whose row WAS
+    sent) is still expected back and is never committed twice."""
+    held = held_back_ids(job)
+    all_rows = repo.fetch_rows(conn, job["id"])
+    kept_here = [r for r in all_rows if r["id"] in held]
+    gone = {r["id"] for r in kept_here}
+    rows = [r for r in all_rows if r["id"] not in gone]
+    res = _check_rows(conn, rows)
+    res["kept_here"] = kept_here
+    return res
+
+
+def _check_rows(conn, rows: List[Dict]) -> Dict:
     days = [d for d in (date_utils.start_iso(r.get("date")) for r in rows if _has_species(r)) if d]
     if not days:
         return match_return(rows, [])

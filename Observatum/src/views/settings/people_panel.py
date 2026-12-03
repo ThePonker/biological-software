@@ -312,8 +312,22 @@ class PeoplePanel(QWidget):
         return QMessageBox.question(self, "People", text) == QMessageBox.StandardButton.Yes
 
     # ---- edits ---------------------------------------------------------------------------------
-    def _run(self, action, *args):
-        """Run one People edit on its own connection; show what happened (or why not)."""
+    def backup(self, label) -> bool:
+        """The app's usual kept backup of observatum.db before an edit (as sensitive_panel)."""
+        try:
+            from shared.backup_service import backup_file_written
+            return bool(backup_file_written(self._db_path, label))
+        except Exception as e:  # noqa: BLE001 -- no backup, no edit
+            print(f"[people] backup unavailable: {e}")
+            return False
+
+    def _run(self, label, action, *args):
+        """Back up, then run one People edit on its own connection; show what happened (or why
+        not). A failed backup refuses the edit."""
+        if not self.backup(label):
+            self.message.setVisible(True)
+            self.message.setText("Not changed: the backup failed.")
+            return None
         try:
             conn = connect_rw(self._db_path)
         except Exception as e:                 # away mode, or no database
@@ -339,7 +353,7 @@ class PeoplePanel(QWidget):
         new = self.ask_text("Rename", "Standard name:", self._people.names[pid])
         if new and new.strip() != self._people.names[pid] and self.confirm(
                 f"Rename {self._people.names[pid]} to {new.strip()}? No record is changed."):
-            return self._run(pp.rename, pid, new)
+            return self._run("pre-people-rename", pp.rename, pid, new)
         return None
 
     def move_selected(self):
@@ -349,7 +363,7 @@ class PeoplePanel(QWidget):
         spelling = next((sp for sp in self._people.spellings.get(pid, []) if pp.spelling_key(sp) == key), "")
         dest = self.ask_person("Move spelling", "Move it to:", exclude=pid, near=_as_standard(spelling))
         if dest is not None and self.confirm(f"Move this spelling to {self._people.names[dest]}?"):
-            return self._run(pp.move_spelling, key, dest)
+            return self._run("pre-people-move-spelling", pp.move_spelling, key, dest)
         return None
 
     def merge_selected(self):
@@ -359,7 +373,7 @@ class PeoplePanel(QWidget):
         dest = self.ask_person("Merge", "Merge into:", exclude=pid, near=self._people.names[pid])
         if dest is not None and self.confirm(
                 f"Merge {self._people.names[pid]} into {self._people.names[dest]}? All its spellings move."):
-            return self._run(pp.merge, pid, dest)
+            return self._run("pre-people-merge", pp.merge, pid, dest)
         return None
 
     def attach_selected(self):
@@ -368,7 +382,7 @@ class PeoplePanel(QWidget):
             return None
         dest = self.ask_person("Attach", f"Attach {part} to:", near=_as_standard(part))
         if dest is not None and self.confirm(f"Attach {part} to {self._people.names[dest]}?"):
-            return self._run(pp.attach, part, dest)
+            return self._run("pre-people-attach", pp.attach, part, dest)
         return None
 
     def new_from_selected(self):
@@ -377,5 +391,5 @@ class PeoplePanel(QWidget):
             return None
         std = self.ask_text("New person", "Standard name:", pp.build_standard(part))
         if std and self.confirm(f"Add {std.strip()} as a new person with the spelling {part}?"):
-            return self._run(pp.new_person, std, [part])
+            return self._run("pre-people-new-person", pp.new_person, std, [part])
         return None

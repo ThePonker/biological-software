@@ -6,6 +6,11 @@ Handles record detail dialog display and navigation for ObservationTab.
 
 from typing import Dict
 
+from ..dialogs.sample_fields import FIELDS as SAMPLE_FIELDS
+
+# Edit fields stored as NULL when cleared by hand (deep dive 2 Dec 2026: '' was stored)
+CLEARABLE = frozenset({"site_name", "recorder", "determiner", "comment"})
+
 # What follows from a record's species, written with a re-determination (24 Oct 2026)
 REDET_TAXONOMY_FIELDS = ("taxon_rank", "kingdom", "taxon_group", "order_name", "family",
                          "superfamily", "subfamily", "taxonomic_sort_key", "common_name")
@@ -204,7 +209,15 @@ class ObservationDetailMixin:
                                'order_name', 'date', 'site_name', 'grid_ref',
                                'vice_county', 'vc_number', 'latitude', 'longitude',
                                'geodetic_datum', 'recorder', 'determiner', 'comment'}
+                    # the sample fields send None for a blank: cleared = NULL (Round B)
+                    # only fields that really changed are written (review 3 Dec 2026)
+                    sample = {k: obs_data[k] for k in SAMPLE_FIELDS if k in obs_data
+                              and obs_data[k] != record.get(k)}
                     updates = {k: v for k, v in obs_data.items() if k in allowed and v is not None}
+                    # a text field cleared by hand is stored as NULL, not '' (deep dive 2 Dec)
+                    updates = {k: (None if isinstance(v, str) and not v.strip()
+                                   and k in CLEARABLE else v) for k, v in updates.items()}
+                    updates.update(sample)
                     # Reference: only when the column exists; cleared = NULL (None is kept here)
                     reference_edit = ({'data_reference': obs_data['data_reference']}
                                       if 'data_reference' in obs_data else {})

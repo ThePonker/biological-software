@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 import paths
 from pathlib import Path
-from shared.vocab import SEX_CHOICES
+from shared.vocab import SEX_CHOICES, DEFAULT_CERTAINTY, off_list, standard, tidy_trap
 from typing import Optional, Dict, List
 
 from src.utils.lazy_module import lazy_module
@@ -34,20 +34,9 @@ class ImportMode(Enum):
 from ..row_status import RowStatus  # noqa: F401  (I9: one copy; re-exported for the mixins)
 
 
-# Valid dropdown values
+# Sex, stage, method and certainty are checked against the shared lists (shared/vocab) for
+# Personal and Commercial uploads (Round B, 3 Dec 2026: the wizard had its own 8-word stage list)
 VALID_SEX_VALUES = [s.casefold() for s in SEX_CHOICES]     # one sex list (R13)
-VALID_STAGE_VALUES = ["", "adult", "larva", "pupa", "egg", "nymph", "teneral", "not recorded"]
-VALID_CERTAINTY_VALUES = ["", "certain", "likely", "uncertain"]
-VALID_METHOD_VALUES = [
-    "", "unknown", "field observation", "quadrat", "transect", "net",
-    "pitfall trap", "light trap", "transect section", "parent sample",
-    "child sample", "timed count", "timed count count", "treeinitialregistration",
-    "treevisit", "garden bird survey count", "visit", "seasearch buddy pair",
-    "seasearch habitat", "grid square", "mv light", "actinic light",
-    "daytime observation", "dusking", "attracted to a lighted window",
-    "sugaring", "wine roping", "beating tray", "pheromone trap",
-    "other method (add comment)"
-]
 
 
 def _safe_get(row_data, key, default=None):
@@ -139,6 +128,9 @@ class ObservationImportRow:
     method: str = ""
 
     comment: str = ""
+    sub_location: str = ""               # survey columns (Round B, 3 Dec 2026)
+    trap_number: str = ""
+    visit_number: str = ""
     sample_comment: str = ""
     biotope: str = ""
 
@@ -459,14 +451,19 @@ class ObservationValidationWorker(QThread):
             "sensitive": 0,
             "recorder": g("recorder"),
             "determiner": g("determiner"),
-            "recorder_certainty": g("certainty"),
-            "sex": g("sex"),
-            "stage": g("stage"),
+            # the lists' own spellings; certainty "Certain" when the file gives none (Round B)
+            "recorder_certainty": standard("certainty", g("certainty")) or DEFAULT_CERTAINTY,
+            "sex": standard("sex", g("sex")),
+            "stage": standard("stage", g("stage")),
             "quantity": quantity_or_default(g("quantity"))[0],          # 'c.20' -> 20, '0' -> 0
             "organism_quantity": quantity_or_default(g("quantity"))[1] or "",
             "zero_abundance": 0,
-            "method": g("method"),
+            "method": standard("method", g("method")),
             "comment": g("comment"),
+            # survey columns: the area within the site, the trap, the visit (Round B)
+            "sub_location": g("sub_location"),
+            "trap_number": tidy_trap(g("trap_number")) or "",
+            "visit_number": g("visit_number"),
             "sample_comment": "",
             "biotope": "",
             "verification_status": "",
@@ -945,14 +942,13 @@ class ObservationValidationWorker(QThread):
                 if date_ok and date_warning:         # a two-digit year: show the century
                     warnings.append(date_warning)
 
-                # Validate dropdown values
-                sex = str(row_data.get("sex", "")).lower()
-                if sex and sex not in VALID_SEX_VALUES:
-                    warnings.append(f"Non-standard Sex: {sex}")
-
-                stage = str(row_data.get("stage", "")).lower()
-                if stage and stage not in VALID_STAGE_VALUES:
-                    warnings.append(f"Non-standard Stage: {stage}")
+                # Values not on the shared lists (already in the lists' spelling where they match)
+                for fld, col, label in (("sex", "sex", "Sex"), ("stage", "stage", "Stage"),
+                                        ("method", "method", "Method"),
+                                        ("certainty", "recorder_certainty", "Certainty")):
+                    val = _safe_get(row_data, col, "") or ""
+                    if off_list(fld, val):
+                        warnings.append(f"{label} not on the list: {val}")
             else:
                 # iRecord validation
                 if not row_data.get("species_name"):
@@ -1023,6 +1019,9 @@ class ObservationValidationWorker(QThread):
                 zero_abundance=int(row_data.get("zero_abundance", 0) or 0),
                 method=_safe_get(row_data, "method", ""),
                 comment=_safe_get(row_data, "comment", ""),
+                sub_location=_safe_get(row_data, "sub_location", "") or "",
+                trap_number=_safe_get(row_data, "trap_number", "") or "",
+                visit_number=_safe_get(row_data, "visit_number", "") or "",
                 sample_comment=_safe_get(row_data, "sample_comment", ""),
                 biotope=_safe_get(row_data, "biotope", ""),
                 verification_status=_safe_get(row_data, "verification_status", ""),

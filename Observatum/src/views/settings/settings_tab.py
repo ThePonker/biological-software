@@ -9,6 +9,7 @@ from .database_panel import DatabaseSettingsPanel
 from .export_panel import ExportSettingsPanel
 from .counting_panel import SpeciesCountingPanel
 from .people_panel import PeoplePanel
+from .sensitive_panel import SensitivePanel
 
 
 class SettingsTab(QWidget):
@@ -124,6 +125,10 @@ class SettingsTab(QWidget):
         main_db = getattr(self._db_manager, 'main_db_path', None)    # People list (stage 1)
         self.people_panel = PeoplePanel(main_db)
         self.panel_stack.addWidget(self.people_panel)
+        yield
+
+        self.sensitive_panel = SensitivePanel(main_db)    # species never sent to iRecord
+        self.panel_stack.addWidget(self.sensitive_panel)
     
     def _connect_signals(self):
         self.sidebar.section_changed.connect(self._on_panel_selected)
@@ -136,6 +141,7 @@ class SettingsTab(QWidget):
             'export': 2,
             'counting': 3,
             'people': 4,
+            'sensitive': 5,
         }.get(panel, 0)
         self.panel_stack.setCurrentIndex(idx)
     
@@ -151,6 +157,7 @@ class SettingsTab(QWidget):
             self.export_panel.load_settings()
             self.counting_panel.load_settings()
             self.people_panel.load_settings()
+            self.sensitive_panel.load_settings()
         except Exception as e:
             print(f"Error initializing settings: {e}")
     
