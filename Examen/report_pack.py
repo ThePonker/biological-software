@@ -299,11 +299,16 @@ def export_report_pack(result, detail, project, path, jurisdiction="England",
                [[r[c] if c < len(r) else "" for c in cols] for r in ap["rows"]],
                _fit([4.6, 3.4, 2.4, 2.6, 3.0]), italic_cols={0})
 
-    defs = T.status_definition_rows(key["rows"], KEY_TABLE.index("Conservation status"))
-    if defs:
+    col = KEY_TABLE.index("Conservation status")
+    defs = T.status_definition_rows(key["rows"], col)
+    elsewhere = T.other_country_note(T.other_country_codes(key["rows"], col))
+    if defs or elsewhere:
         _heading(doc, "Appendix A Conservation status definitions")
-        _caption(doc, "Appendix A Conservation status definitions, for the codes in Table 5.2")
-        _table(doc, ["Code", "Meaning"], defs, _fit([4, 12]))
+        if defs:
+            _caption(doc, "Appendix A Conservation status definitions, for the codes in Table 5.2")
+            _table(doc, ["Code", "Meaning"], defs, _fit([4, 12]))
+        if elsewhere:
+            _note(doc, elsewhere)
 
     line = _benchmark_line(rep, _mode_of(detail), scope[:3])
     if line:

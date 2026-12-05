@@ -19,6 +19,7 @@ table is missing (BenchmarkError; the message says what to run).
 import sqlite3
 import statistics
 from datetime import datetime
+from fractions import Fraction
 
 import paths
 from shared.rounding import ratio_half_up  # percentages round half up (3 Dec 2026)
@@ -117,20 +118,27 @@ def benchmark_rows(mode, jurisdiction=None, current=None) -> list:
     return rows
 
 
+def _half_up_1dp(q: Fraction) -> float:
+    """An exact (non-negative) value rounded half up to 0.1, as every published figure is."""
+    return ratio_half_up(q.numerator, q.denominator, 1, 1)
+
+
 def benchmark_summary(rows) -> dict:
     """n, median, q1, q3, min, max of the included surveys' status-only %. Quartiles by
     statistics.quantiles(method='inclusive'); with one survey q1 = q3 = its figure; with none
-    n is 0 and the rest None."""
-    vals = sorted(r["pct"] for r in rows if r.get("included") and not r.get("this_survey")
-                  and r.get("pct") is not None)
+    n is 0 and the rest None. Worked exactly from the 0.1-rounded percentages and rounded half
+    up to 0.1 (5 Dec 2026): a median of 5.25 is 5.3, never 5.2 as float formatting gives."""
+    vals = sorted(Fraction(str(r["pct"])) for r in rows if r.get("included")
+                  and not r.get("this_survey") and r.get("pct") is not None)
     if not vals:
         return {"n": 0, "median": None, "q1": None, "q3": None, "min": None, "max": None}
     if len(vals) == 1:
         q1 = q3 = vals[0]
     else:
         q1, _, q3 = statistics.quantiles(vals, n=4, method="inclusive")
-    return {"n": len(vals), "median": statistics.median(vals), "q1": q1, "q3": q3,
-            "min": vals[0], "max": vals[-1]}
+    return {"n": len(vals), "median": _half_up_1dp(statistics.median(vals)),
+            "q1": _half_up_1dp(q1), "q3": _half_up_1dp(q3),
+            "min": _half_up_1dp(vals[0]), "max": _half_up_1dp(vals[-1])}
 
 
 def summary_line(s) -> str:

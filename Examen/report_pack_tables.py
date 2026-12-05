@@ -336,18 +336,63 @@ def _status_parts(cell) -> list:
     return out
 
 
+# Meanings Appendix A gives where presentation.status_name has none of its own (it returns the
+# code itself for these). Report pack only (5 Dec 2026), so other screens keep their short labels.
+APPENDIX_MEANINGS = {
+    "Notable": "Nationally Notable (Notable A and B not distinguished)",
+    "NE": "Not Evaluated",
+    "UK BAP (research only)": "UK BAP priority species, for research only",
+    "pRDB1": "Provisional Red Data Book 1",
+    "pRDB2": "Provisional Red Data Book 2",
+    "pRDB3": "Provisional Red Data Book 3",
+    "pRDBK": "Provisional Red Data Book K",
+    "pRDBI": "Provisional Red Data Book I",
+}
+
+
+def _meaning(code) -> str:
+    from Examen.presentation import status_name
+    name = status_name(code)
+    return APPENDIX_MEANINGS.get(code, "") if name == code else name
+
+
+def _codes(key_rows, col, applying: bool) -> list:
+    """[code, meaning] for the codes of the status column `col`, in order of first appearance:
+    applying=True those that apply in the survey's country (shown plain in Table 5.2), False
+    those that appear only greyed (they apply in another part of the UK)."""
+    order, applies = [], {}
+    for r in key_rows:
+        for code, a in _status_parts(r[col] if col < len(r) else ""):
+            if code.lower().startswith("status held"):    # a note on the cell, not a code
+                continue
+            if code not in applies:
+                order.append(code)
+                applies[code] = False
+            applies[code] = applies[code] or a
+    return [[c, _meaning(c)] for c in order if applies[c] == applying]
+
+
 def status_definition_rows(key_rows, col) -> list:
     """Appendix A rows [code, meaning] for the codes in the Key Species table's status column
-    `col`, in order of first appearance; meaning '' where the suite holds no name for the code."""
-    from Examen.presentation import status_name
-    seen, out = set(), []
-    for r in key_rows:
-        for code, _ in _status_parts(r[col] if col < len(r) else ""):
-            if code not in seen:
-                seen.add(code)
-                name = status_name(code)
-                out.append([code, "" if name == code else name])
-    return out
+    `col` that apply in the survey's country, in order of first appearance; meaning '' where the
+    suite holds no name for the code. Codes Table 5.2 shows greyed (another country's list or
+    law) are left to other_country_codes (5 Dec 2026)."""
+    return _codes(key_rows, col, True)
+
+
+def other_country_codes(key_rows, col) -> list:
+    """[code, meaning] of the codes Table 5.2 shows only greyed: lists and laws of another part of
+    the UK. Appendix A names them in one note, not as definitions for this site."""
+    return _codes(key_rows, col, False)
+
+
+def other_country_note(codes) -> str:
+    """The note under Appendix A for the greyed codes; '' when there are none."""
+    if not codes:
+        return ""
+    named = "; ".join(f"{c} ({m})" if m else c for c, m in codes)
+    return ("Codes in grey italics in Table 5.2 apply in another part of the UK, not where this "
+            f"survey was made, and are shown for information only: {named}.")
 
 
 # The priority list that applies in each country (codex_repository's labels): its code in the
