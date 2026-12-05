@@ -1,5 +1,6 @@
 """Round A: preview of an uncommitted Data Entry job (read-only) -- Examen.examen_data."""
 import hashlib
+import sqlite3
 
 import pytest
 from _round_a_fixture import (NAMES, RECORDS, T_COMMON, T_PLANT, add_committed, add_job,
@@ -176,6 +177,12 @@ def test_jurisdiction_follows_the_vice_counties_or_the_choice(world):
     assert ed.load_entry_job_detail(jid).jurisdiction == "England"
     assert ed.load_entry_job_detail(jid, jurisdiction="Wales").jurisdiction == "Wales"
     no_vc = add_job(world, name="NoVC", records=[(n, t, d, s, None) for n, t, d, s, _ in RECORDS])
+    # no VC and no grid ref: such rows stay in Data Entry and are not previewed (5 Dec 2026)
+    assert ed.load_entry_job_detail(no_vc) is None
+    c = sqlite3.connect(str(world / "observatum.db"))
+    c.execute("UPDATE entry_staging SET grid_ref = 'SK 123 456' WHERE job_id = ?", (no_vc,))
+    c.commit()
+    c.close()
     assert ed.load_entry_job_detail(no_vc).jurisdiction == "England"
 
 

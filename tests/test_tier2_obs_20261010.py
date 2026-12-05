@@ -348,9 +348,9 @@ def test_de9_unreadable_number_stays_in_staging(staging):
     from DataEntry.commit_service import _eligibility, build_kwargs_from_row, precommit_issues, read_qty
     conn, pid = staging
     repo.insert_row(conn, pid, {"species_name": "Abax parallelus", "date": "2026-06-01",
-                                "quantity": "c.20"})
+                                "quantity": "c.20", "vc_number": "12"})
     repo.insert_row(conn, pid, {"species_name": "Abax parallelus", "date": "2026-06-02",
-                                "quantity": 4})
+                                "quantity": 4, "vc_number": "12"})
     rows = repo.fetch_rows(conn, pid)
     assert [_eligibility(r) for r in rows] == ["bad_qty", None]
     assert precommit_issues(rows)["unreadable No."] == [1]

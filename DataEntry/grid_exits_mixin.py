@@ -107,6 +107,11 @@ class GridExitsMixin:
             detail.append(f"{summary['skipped_zero_qty']} not committed (count of 0 \u2014 fix the count)")
         if summary.get("skipped_bad_vc"):
             detail.append(f"{summary['skipped_bad_vc']} skipped (VC No. unreadable)")
+        if summary.get("skipped_no_location"):
+            rows = summary.get("no_location_rows") or []
+            at = (f": grid row{'s' if len(rows) > 1 else ''} " + ", ".join(map(str, rows[:15]))
+                  + (" \u2026" if len(rows) > 15 else "")) if rows else ""
+            detail.append(f"{summary['skipped_no_location']} skipped (no grid ref and no VC{at})")
         if summary.get("skipped_no_vc"):
             rows = summary.get("no_vc_rows") or []
             detail.append(f"{summary['skipped_no_vc']} skipped (grid ref given but its vice-county "
@@ -182,6 +187,8 @@ class GridExitsMixin:
                   "future date": "a date in the future",
                   "no site": "no site name", "no grid ref": "no grid reference",
                   "no VC": "no vice-county", "no recorder": "no recorder",
+                  "no grid ref and no VC (stays in Data Entry)":
+                      "no grid reference and no vice-county (left in Data Entry: add either)",
                   "no TVK": "species not matched (no TVK)",
                   "name and TVK differ": "a species name that is not the name of its TVK "
                                          "(the species was changed and the old TVK left)",
@@ -192,7 +199,7 @@ class GridExitsMixin:
                   "sex not on its list": "a Sex not spelt as on its list"}
         lines = []
         for key in ("unreadable date", "count of 0", "unreadable No.", "unreadable VC No.", "future date", "no site",
-                    "no grid ref", "no VC",
+                    "no grid ref", "no VC", "no grid ref and no VC (stays in Data Entry)",
                     "no recorder", "no TVK", "name and TVK differ", "no species (stays in Data Entry)",
                     "stage not on its list", "method not on its list", "sex not on its list"):
             if key in found:
@@ -201,7 +208,7 @@ class GridExitsMixin:
         if "double" in found:
             pairs = [f"{a} (= {b})" for a, b in found["double"]]
             lines.append(f"\u2022 {len(pairs)} possible double entr{'y' if len(pairs) == 1 else 'ies'} "
-                         f"(same species, date, grid ref, method, trap, sex and stage): rows {rows_text(pairs, 10)}")
+                         f"(same species, date, grid ref, method, trap, sex, stage and sub-location): rows {rows_text(pairs, 10)}")
         if held:
             lines.append(f"\u2022 {len(held)} marked to check (held back, they stay in Data Entry): "
                          f"rows {rows_text(held)}")

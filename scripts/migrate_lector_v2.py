@@ -39,6 +39,8 @@ def main(argv=None):
         print(upgrade.format_report(upgrade.dry_run(db, check)))
         print("\nDRY RUN - Nothing has been changed. Re-run with --apply (Lector closed).")
         return 0
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("migrate_lector_v2")
     report = upgrade.apply(db, config.BACKUP_DIR, check)
     print(upgrade.format_report(report))
     print("\nDone: lector.db updated.")

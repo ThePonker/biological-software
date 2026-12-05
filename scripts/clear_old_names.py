@@ -53,6 +53,8 @@ if not APPLY:
     sys.exit("READ ONLY -- nothing has been changed. Re-run with --apply to clear these.")
 if not plan:
     sys.exit("  nothing to clear")
+from shared.away_mode import refuse_if_away  # noqa: E402
+refuse_if_away("clear_old_names")
 from import_status_review import apply_status, backup, CLEAR
 print(f"  backup: {backup(paths.CODEX_DB, 'codex')}")
 cur = c.cursor()

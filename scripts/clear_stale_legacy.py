@@ -78,6 +78,8 @@ print(f"\n  {len(plan)} species, {sum(len(p[2]) for p in plan)} old statuses to 
 if not APPLY or not plan:
     sys.exit("\n  DRY RUN -- nothing changed. Re-run with --apply.\n" if not APPLY else "  nothing to do")
 
+from shared.away_mode import refuse_if_away  # noqa: E402
+refuse_if_away("clear_stale_legacy")
 print(f"  backup: {backup(paths.CODEX_DB, 'codex')}")
 now = datetime.now().isoformat()
 try:

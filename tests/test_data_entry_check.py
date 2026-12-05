@@ -48,7 +48,7 @@ def _job(conn, repo, name="Pitfalls"):
 
 def _row(conn, repo, jid, **kw):
     data = {"species_name": "Amara aenea", "species_tvk": "NBNSYS0000010000", "date": "2026-06-05",
-            "quantity": "2", "recorder": "Heeney, W.J.", **kw}
+            "quantity": "2", "recorder": "Heeney, W.J.", "vc_number": "12", **kw}
     return repo.insert_row(conn, jid, data)
 
 

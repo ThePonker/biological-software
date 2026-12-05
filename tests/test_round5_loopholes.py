@@ -75,7 +75,7 @@ def test_failed_staging_delete_stops_the_commit(tmp_path, monkeypatch):
     jid = repo.create_job(conn, "Personal", "Personal", None, None)
     for sp in ("Amara aenea", "Amara similata"):
         repo.insert_row(conn, jid, {"species_name": sp, "date": "05/06/2026", "quantity": "1",
-                                    "recorder": "Heeney, W.J."})
+                                    "recorder": "Heeney, W.J.", "vc_number": "12"})
 
     def locked(*a, **k):
         raise sqlite3.OperationalError("database is locked")

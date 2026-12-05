@@ -3,7 +3,7 @@
     py -3.14 scripts\\fix_uksi_synonyms.py > scripts\\_oneoff\\uksi_synonyms_dry.txt
         dry run: read-only, lists every change and writes uksi_synonym_changes.csv
     py -3.14 scripts\\fix_uksi_synonyms.py --apply
-        backup (data\\_backups\\uksi_pre_synonym_fix_<time>.db), then fix (close the apps first)
+        backup (reference folder, uksi_pre_synonym_fix_<time>.db), then fix (close the apps first)
 
 Two kinds of wrong row, both left by the 6 Oct build (build_uksi_from_release.py), which kept
 every synonym of the old extractor-built file as well as the July 2025 NAMES sheet's:
@@ -23,7 +23,6 @@ import csv
 import os
 import sqlite3
 import sys
-import time
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -131,17 +130,14 @@ def main():
     if not removals and not additions:
         print("Nothing to change.")
         return
+    from shared.away_mode import refuse_if_away
+    refuse_if_away("fix_uksi_synonyms")
     if input(f"\n  Remove {len(removals):,} and add {len(additions):,} synonyms in uksi.db? "
              "Apps closed? Type YES: ").strip() != "YES":
         print("  Stopped -- nothing changed.")
         return
-    bdir = os.path.join(str(paths.DATA_DIR), "_backups")
-    os.makedirs(bdir, exist_ok=True)
-    bpath = os.path.join(bdir, f"uksi_pre_synonym_fix_{time.strftime('%Y%m%d_%H%M%S')}.db")
-    src = sqlite3.connect(f"file:{paths.UKSI_DB}?mode=ro", uri=True)
-    dst = sqlite3.connect(bpath)
-    src.backup(dst)
-    dst.close(); src.close()
+    from scripts import report_common as rc
+    bpath = rc.backup(paths.UKSI_DB, "synonym_fix")
     print(f"  backup: {bpath}")
     w = sqlite3.connect(str(paths.UKSI_DB))
     with w:

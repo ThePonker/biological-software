@@ -103,6 +103,8 @@ def main(argv=None) -> int:
     if not a.apply:
         print("\nDRY RUN. Run with --apply to make the test job. Nothing has been changed.")
         return 0
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("copy_job_for_test")
     dest = rc.backup(a.db, "copy_job_for_test", a.backup_dir)
     print(f"  backed up to {dest}")
     conn = sqlite3.connect(a.db)

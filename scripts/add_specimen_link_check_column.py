@@ -61,6 +61,8 @@ def main(argv=None) -> int:
         print("")
         print("DRY RUN. Nothing has been changed. Run with --apply to write.")
         return 0
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("add_specimen_link_check_column")
     dest = rc.backup(a.db, "add_specimen_link_check_column", a.backup_dir)
     print(f"  backed up to {dest}")
     conn = rc.sqlite3.connect(a.db)

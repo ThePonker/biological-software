@@ -291,6 +291,8 @@ def set_licence(a):
     if not a.apply:
         print("\n  DRY RUN -- nothing has been changed. Re-run with --apply to write.\n")
         return 0
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("import_status_review")
     print(f"  backup: {backup(paths.CODEX_DB, 'codex')}")
     codex = sqlite3.connect(str(paths.CODEX_DB))
     with codex:
@@ -550,6 +552,8 @@ def main():
 
     # ------------------------------------------------------------ write
     # Statuses and accounts land in codex.db in ONE transaction: all or nothing.
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("import_status_review")
     print("")
     print(f"  backup: {backup(paths.CODEX_DB, 'codex')}")
 

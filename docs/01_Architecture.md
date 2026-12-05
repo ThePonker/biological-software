@@ -258,7 +258,7 @@ lines). Manual: `Lector/docs/manual/manual.md`.
 | Which open job an export belongs to | `DataEntry/job_matcher.py` (open jobs only) | the Excursio import (screen not built yet) |
 | Species identity keys on import | `shared/observatum_keys.py` | the import paths (F82) |
 
-### 4f. Away mode (Round 9, 18 Oct; built, not yet tested by Wil)
+### 4f. Away mode (Round 9, 18 Oct; built, not yet tested by Wil; scripts and refresh 5 Dec)
 
 A read-only copy of the suite for Wil's own laptop (decision 17 Oct, "Option 2"). It replaces the
 older "separate databases, export/import" plan (Q3) for that laptop; the partner's install is a
@@ -268,6 +268,9 @@ separate job (D13).
   machine (`shared/away_mode.py`).
 - **Data folder:** on an away machine `paths.DATA_DIR` points to `%LOCALAPPDATA%\Flauna\away_data`,
   not the OneDrive `data\`. `DatabaseManager` and Munia open with `mode=ro`; Data Entry refuses to open.
+- **Refreshing the laptop copy** (`refresh_local_copy`, 5 Dec 2026): every database of the away copy and
+  every changed static file (maps, saved filters) is copied to a `.tmp` and verified first; only then is
+  anything replaced, so a failure part-way leaves the earlier local copy exactly as it was.
 - **Making the copy:** `scripts/make_away_copy.py` (copy made at Observatum close; a nightly task is
   set up by hand: `make_away_copy.py --show-task-command` prints the command). One-off laptop setup:
   `scripts/setup_away_laptop.py`. Start with `launchers/run_away.bat`.
@@ -288,7 +291,11 @@ separate job (D13).
     `prepare_ne_reviews`, `build_gb_basemap`, `build_map_layers`, `build_env_layers`, `build_vc_splits`,
     `convert_vc_shapefile`, `add_data_reference`, `upgrade_db_20261203`; `add_people_tables`, `add_report_tables`,
     `report_common` and `setup_nightly_backup` check `away_active()`.
-  - *Not covered:* every other data-writing script has no refusal (open items in `03`, "Away-mode refusals").
+  - *Added 5 Dec 2026:* 37 more scripts call `refuse_if_away` on their write path (the full list is
+    `WRITERS` in `tests/test_script_safety_20261205.py`). Read-only checks and reports, `make_sandbox`
+    (writes only its own sandbox folder) and `make_away_copy` do not.
+  - *Backups:* data scripts back up through `scripts/report_common.backup` (conn.backup into
+    `C:\BiologicalSoftware_Backups\reference\`, named `<database>_pre_<what>_<time>.db`).
 
 ---
 

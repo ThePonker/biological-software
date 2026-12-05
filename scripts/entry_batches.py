@@ -26,6 +26,8 @@ if args.undo:
     # back to Photos/_Bench (never deleted), their links to the deleted records removed
     from datetime import datetime
     from shared import bench_photos
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("entry_batches")
     bdir = os.path.join(r"C:\BiologicalSoftware_Backups", "reference")
     os.makedirs(bdir, exist_ok=True)
     dest = os.path.join(bdir, f"observatum_pre_undo_batch_{datetime.now():%Y%m%d_%H%M%S_%f}.db")

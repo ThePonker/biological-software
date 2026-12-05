@@ -232,6 +232,8 @@ if not a.apply:
     print("\n  DRY RUN -- nothing has been changed. Re-run with --apply to write.\n")
     sys.exit(0)
 
+from shared.away_mode import refuse_if_away  # noqa: E402
+refuse_if_away("load_review")
 if a.backup_done and os.path.exists(a.backup_done):
     print(f"\n  backup: {a.backup_done} (taken once for this batch)")
 else:

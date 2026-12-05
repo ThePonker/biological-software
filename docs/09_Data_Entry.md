@@ -366,9 +366,12 @@ the decisions behind it are docs 92, 97, 99 and 101. Decided so far:
 - **Every Commercial visit** becomes a `visit_weather` row (project, client, date, site, times, any
   weather), so trap-only days reach Table 4.1.
 
-To build with the import (checked against Wil's data 4 Dec; none of these changes a staged row today):
+Built 5 Dec 2026 ahead of the import (no staged row changed by them on Wil's data of 4 Dec):
 - the double check ignores spaces in grid refs and adds `sub_location` to its key;
-- a row with no grid ref and no VC is refused at commit (doc 92 section 9);
+- a row with no grid ref and no VC stays in Data Entry at commit (`no_location`), is listed by Check
+  before commit, and is not in Examen's preview.
+
+To build with the import:
 - every imported row is tidied by `row_cleaning`, the trap label alone goes in Trap;
 - phone UUIDs are kept, so a re-import is refused.
 

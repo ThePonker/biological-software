@@ -162,6 +162,8 @@ def to_current(tvk, depth=0):
     return None
 
 
+from shared.away_mode import refuse_if_away  # noqa: E402
+refuse_if_away("build_uksi_from_release")
 if os.path.exists(OUT):
     # never deleted: moved into the backup folder's _expired folder (CLAUDE.md rule 1)
     from shared import backup_service

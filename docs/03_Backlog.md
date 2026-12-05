@@ -79,19 +79,19 @@ Decisions are in `09` section 8d and project docs 85, 97, 99 and 101. To build:
 
 Rounds A-F were built 2-3 Dec 2026 and pushed as `d891ab2`. Open after them:
 
-- **Away-mode refusals:** about 25 data-writing scripts have no `refuse_if_away` (the ones that have it are
-  listed in `01` §4f). One shared backup helper for the scripts is wanted, so each does not carry its own.
-- **Script backups:** `import_contributed.py` names its backup to the second (two runs in one second use the
-  same name); `remap_record_tvks.py` and `import_own_profiles.py` back up into `data\` beside the database
-  (`fix_uksi_synonyms.py` into `data\_backups\`), not into the backup folder; the dry runs of
-  `import_contributed.py`, `remap_record_tvks.py` and `import_own_profiles.py` open `observatum.db` read-write.
-- **Away refresh:** the databases are copied, checked and swapped as one step, but the static files are copied
-  afterwards one by one, so the refresh as a whole is not all-or-nothing (`shared/away_mode.py`).
-- **Report pack, Appendix A (status definitions):** it lists codes that do not apply in the survey's country, and
-  gives a blank meaning for Notable and pRDB (seen in the 3 Dec review; not re-checked since).
-- **Benchmark:** the median and quartiles come from `statistics` (`Examen/benchmark.py`), not the half-up
-  rule (`shared/rounding.py`).
-- **Dead code:** the accumulation curve `examen_data.py` builds (`site.accumulation`) is read by nothing in Examen.
+- **Done 5 Dec (script safety round):** 37 more data-writing scripts call `refuse_if_away` (56 in all,
+  `tests/test_script_safety_20261205.py`); `report_common.backup` is the one backup helper and names the copy
+  after its database; `import_contributed.py`, `remap_record_tvks.py`, `import_own_profiles.py` and
+  `fix_uksi_synonyms.py` back up through it into the reference folder, and the first three's dry runs open
+  `observatum.db` read-only. Away refresh: databases and static files are all staged and verified before
+  anything is replaced (`shared/away_mode.py`). Wil still to try both on the laptop.
+- **Done 5 Dec (`3ae3ba3`):** report pack Appendix A defines only the codes that apply in the survey's country
+  (greyed codes named in one note) and has meanings for Notable, NE, pRDB and UK BAP (research only); the
+  benchmark's median and quartiles are worked exactly and rounded half up.
+- **Done 5 Dec (Data Entry):** the double check ignores spaces in grid refs and counts `sub_location`; a row
+  with no grid ref and no VC stays in Data Entry at commit (doc 92 section 9).
+- **Kept on purpose:** the accumulation curve (`site.accumulation`) is not shown anywhere yet but is tested
+  (it ends at the species count) and could feed a chart in the report pack.
 - **Sampling-effort table:** not built; it needs trap data.
 - **One record-description wording:** decided 3 Dec (the workbook's), done.
 - **Excursio import screen:** Round C built the foundations (`DataEntry/import_store.py`, `job_matcher.py`,

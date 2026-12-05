@@ -148,6 +148,8 @@ def main(argv=None) -> int:
         print("DRY RUN. Nothing has been changed. Run with --apply to add them.")
         return 0
     print("")
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("add_filter_indexes")
     dest = backup(a.db, a.backup_dir)
     print(f"  backed up to {dest}")
     conn = sqlite3.connect(a.db)

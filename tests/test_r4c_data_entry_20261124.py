@@ -211,7 +211,7 @@ def test_every_record_writing_route_stores_grid_precision(tmp_path, monkeypatch)
     monkeypatch.setattr(ObservationModel, "_generate_observatum_key",
                         lambda self: f"OBS-T-{len(self.db.execute_main('SELECT id FROM observations')) + 1}")
     db = Db(str(tmp_path / "o.db"))
-    conn, jid = _staging(tmp_path, [{"grid_ref": r} for r in VALID_REFS] + [{"grid_ref": None}])
+    conn, jid = _staging(tmp_path, [{"grid_ref": r} for r in VALID_REFS] + [{"grid_ref": None, "vc_number": "12"}])
     s = cs.commit_job(db, ObservationModel(db), conn, repo.get_job(conn, jid), taxonomy={})
     assert s["committed"] == len(VALID_REFS) + 1 and s["error"] is None
     stored = {r["grid_ref"]: r["grid_precision"] for r in db.rows()}

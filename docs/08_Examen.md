@@ -390,7 +390,8 @@ Every figure comes from the assessment workbook (`report_model.build_report`), n
   "[write account]"; the records as one sentence, determiner initials first); a table of Key Species on
   the survey country's priority list (England S41, Wales S7, Scotland SBL, Northern Ireland Priority);
   Table 5.3 broad biotopes; Table 5.4 SATs; Appendix C; Appendix A (status definitions for the codes in
-  Table 5.2); the benchmark sentence. Non-invertebrates left out of the
+  Table 5.2 that apply in the survey's country; codes greyed there -- another UK country's list or law --
+  are named in one note under it, 5 Dec 2026); the benchmark sentence. Non-invertebrates left out of the
   counts are named under Table 5.1. No consultant or index author is named anywhere.
   Added 3 Dec: a "Surveyors:" line under the title (the survey's own recorders, by the People list's
   standard name); Table 4.1 is built from the visits themselves -- days with the survey's own records
@@ -408,7 +409,8 @@ Every figure comes from the assessment workbook (`report_model.build_report`), n
 - **Benchmark…** (`benchmark.py`, `benchmark_dialog.py`; examen.db `benchmark_choices`): the
   status-only Key Species % of comparable surveys (default England, 3+ visit dates; no survey-type
   field exists, so deadwood and targeted surveys are unticked by hand), median / IQR (inclusive
-  quartiles) / range; the survey being reported never counts in its own benchmark.
+  quartiles) / range, worked exactly from the 0.1-rounded percentages and rounded half up (5 Dec 2026);
+  the survey being reported never counts in its own benchmark.
 - **Invertebrates only** (`shared/invertebrate_filter.py`): one rule for every species figure.
 - **Genus and aggregate names are never species** (2 Dec 2026): names of kind genus, family-and-above or
   aggregate (`shared/record_kinds.NOT_A_SPECIES`) are kept apart (`not_species` on the analysis) and left out

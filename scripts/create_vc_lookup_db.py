@@ -303,6 +303,8 @@ Examples:
         parser.error("Specify either --shapefile or --csv, not both")
     
     # Create database
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("create_vc_lookup_db")
     print(f"Creating database: {args.output}")
     conn = create_database(args.output)
     

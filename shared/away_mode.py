@@ -145,13 +145,6 @@ def quick_check(path) -> str:
         c.close()
 
 
-def _copy_file(src: Path, dest: Path) -> None:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_name(dest.name + ".tmp")
-    shutil.copy2(src, tmp)
-    os.replace(tmp, dest)
-
-
 def _skipped(name: str) -> bool:
     low = name.lower()
     return (name in _SKIP_NAMES or low.startswith("observatum_pre_")
@@ -179,24 +172,37 @@ def _static_items(src_data: Path):
                     yield p.relative_to(src_data).as_posix(), p
 
 
-def _refresh_static(src_data: Path, dest_data: Path) -> int:
+def _stage_static(src_data: Path, dest_data: Path):
+    """Copy every changed static file to a .tmp beside its target; replace nothing yet.
+    Returns (staged [(tmp, final)], the new state). An OSError leaves the local copy as it was
+    (a .tmp left behind is overwritten next time)."""
     state_path = dest_data / STATE_FILE
     try:
         state = json.loads(state_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         state = {}
-    copied = 0
+    staged = []
     for rel, src in _static_items(src_data):
         dest = dest_data / rel
         st = src.stat()
         sig = [st.st_size, st.st_mtime_ns]
         if dest.is_file() and state.get(rel) == sig:
             continue
-        _copy_file(src, dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_name(dest.name + ".tmp")
+        shutil.copy2(src, tmp)
+        staged.append((tmp, dest))
         state[rel] = sig
-        copied += 1
-    state_path.write_text(json.dumps(state), encoding="utf-8")
-    return copied
+    return staged, state
+
+
+def _commit_static(dest_data: Path, staged, state) -> int:
+    for tmp, final in staged:
+        os.replace(tmp, final)
+    stmp = dest_data / (STATE_FILE + ".tmp")
+    stmp.write_text(json.dumps(state), encoding="utf-8")
+    os.replace(stmp, dest_data / STATE_FILE)
+    return len(staged)
 
 
 class StillArriving(Exception):
@@ -208,13 +214,13 @@ def manifest_folder(away: Path, manifest: dict) -> Path:
     return Path(away) / slot if slot else Path(away)
 
 
-def _refresh_databases(away: Path, dest_data: Path, manifest: dict) -> int:
-    """All databases from the away copy's slot. All-or-nothing: every file is copied to a
-    .tmp beside its target and its sha256 and quick_check verified before any is replaced,
-    and the new manifest is written last. Raises StillArriving on any mismatch."""
+def _stage_databases(away: Path, dest_data: Path, manifest: dict):
+    """Every database of the away copy's slot copied to a .tmp beside its target, its sha256 and
+    quick_check verified; nothing replaced. [] when the local copy is already this one. Raises
+    StillArriving on any mismatch."""
     mine = read_manifest(dest_data)
     if mine and mine.get("made_at") == manifest.get("made_at"):
-        return 0
+        return []
     folder = manifest_folder(away, manifest)
     staged = []
     for f in manifest.get("files", []):
@@ -233,6 +239,10 @@ def _refresh_databases(away: Path, dest_data: Path, manifest: dict) -> int:
         except (OSError, sqlite3.Error) as e:
             raise StillArriving(f"{name}: {e}")
         staged.append((tmp, dest_data / name))
+    return staged
+
+
+def _commit_databases(dest_data: Path, staged, manifest: dict) -> int:
     for tmp, final in staged:
         os.replace(tmp, final)
     mtmp = dest_data / (MANIFEST + ".tmp")
@@ -259,20 +269,27 @@ def refresh_local_copy(root: Optional[Path] = None, away: Optional[Path] = None,
     mine = read_manifest(dest)
     if manifest is None and mine is None:
         raise FileNotFoundError(f"No away copy found in {away} (no manifest.json)")
-    n_dyn = 0
+    # All-or-nothing as a whole (5 Dec 2026): the databases and the static files are all staged
+    # and verified first; only then is anything replaced. A failure while staging leaves the
+    # earlier local copy exactly as it was.
+    db_staged = []
     if manifest is None:
         print(f"The away copy is not reachable; using the copy from "
               f"{format_made_at(mine['made_at'])}.")
     else:
         try:
-            n_dyn = _refresh_databases(away, dest, manifest)
+            db_staged = _stage_databases(away, dest, manifest)
         except StillArriving as e:
             if mine is None:
                 raise RuntimeError(f"the away copy is still arriving ({e}); try again later")
             print("the newest away copy is still arriving; using the copy from "
                   f"{format_made_at(mine['made_at'])}.")
             manifest = None
-    n_static = _refresh_static(root / "data", dest)
+    static_staged, state = _stage_static(root / "data", dest)
+    n_dyn = 0
+    if manifest is not None and (db_staged or (mine or {}).get("made_at") != manifest.get("made_at")):
+        n_dyn = _commit_databases(dest, db_staged, manifest)
+    n_static = _commit_static(dest, static_staged, state)
     print(f"Local copy: {n_static} file(s) updated, {n_dyn} database(s) updated.")
     return (manifest or read_manifest(dest))["made_at"]
 

@@ -218,7 +218,8 @@ def test_precommit_issues_reports_grid_row_numbers():
 
 def test_double_key_is_the_one_the_batch_check_uses():
     # scripts/check_data_entry_batches.py imports this; a field dropped here changes both
-    assert DOUBLE_KEY == ("species_name", "date", "grid_ref", "method", "trap_number", "sex", "stage")
+    assert DOUBLE_KEY == ("species_name", "date", "grid_ref", "method", "trap_number", "sex", "stage",
+                          "sub_location")   # sub-location added 5 Dec 2026
 
 
 def test_build_kwargs_commercial_and_personal():

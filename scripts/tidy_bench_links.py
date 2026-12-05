@@ -55,6 +55,8 @@ def main(argv=None) -> int:
     if not orphans:
         print("  nothing to do. Nothing has been changed.")
         return 0
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("tidy_bench_links")
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     os.makedirs(a.backup_dir, exist_ok=True)
     dest = os.path.join(a.backup_dir, f"observatum_pre_tidy_bench_links_{stamp}.db")

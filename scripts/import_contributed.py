@@ -55,7 +55,6 @@ def grid_size(grid):
 
 import openpyxl
 
-BACKUP_DIR = r"C:\BiologicalSoftware_Backups\reference"
 DEFAULT_METHODS = {"swept": "Net", "sweeping": "Net", "beaten": "Beating tray",
                    "beating": "Beating tray", "incidental": "Field Observation"}   # list spelling (30 Nov)
 HEADINGS = {
@@ -212,7 +211,7 @@ if unmatched:
 if bad_dates:
     print(f"\n  x {len(bad_dates)} rows with an unreadable date: {bad_dates[:5]}")
 
-o = sqlite3.connect(str(paths.OBSERVATUM_DB))
+o = sqlite3.connect(f"file:{paths.OBSERVATUM_DB}?mode=ro", uri=True)   # read-only until the backup is made
 if not o.execute("SELECT 1 FROM sqlite_master WHERE name='contributed_observations'").fetchone():
     sys.exit("\n  x contributed_observations does not exist -- run patch_contributed_schema.py first")
 prior = o.execute("SELECT import_batch, COUNT(1) FROM contributed_observations "
@@ -264,11 +263,13 @@ if blocked:
     sys.exit("\nABORTED -- fix the items marked x. Nothing has been changed.")
 
 # ---------------------------------------------------------------- write
-os.makedirs(BACKUP_DIR, exist_ok=True)
-bp = os.path.join(BACKUP_DIR, "observatum_pre_contributed_import_" +
-                  datetime.datetime.now().strftime("%Y%m%d_%H%M%S") + ".db")
-t = sqlite3.connect(bp); o.backup(t); t.close()
+from shared.away_mode import refuse_if_away  # noqa: E402
+refuse_if_away("import_contributed")
+from scripts import report_common as rc  # noqa: E402
+bp = rc.backup(paths.OBSERVATUM_DB, "contributed_import")
 print(f"\n  backup: {bp}")
+o.close()
+o = sqlite3.connect(str(paths.OBSERVATUM_DB))                # read-write only now, after the backup
 
 batch = f"Contributed {a.contributor} {datetime.datetime.now().isoformat(timespec='seconds')}"
 cols = list(records[0].keys()) + ["import_batch"]

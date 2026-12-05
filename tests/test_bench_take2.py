@@ -42,7 +42,8 @@ def _photo(cap, name="a.jpg"):
 def _job_row(conn, repo, **kw):
     jid = repo.create_job(conn, "Personal", "Personal", None, None)
     return jid, repo.insert_row(conn, jid, {"species_name": "sde eff", "date": "05/06/2026",
-                                            "quantity": "1", "recorder": "Heeney, W.J.", **kw})
+                                            "quantity": "1", "recorder": "Heeney, W.J.",
+                                            "vc_number": "12", **kw})
 
 
 def test_typing_slip_leaves_nothing_in_the_library(lib):

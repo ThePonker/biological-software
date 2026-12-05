@@ -149,6 +149,8 @@ def main(argv=None) -> int:
         print("  nothing to do. Nothing has been changed.")
         return 0
     print("")
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("unlink_specimens_from_observations")
     dest = rc.backup(a.db, "unlink_specimens", a.backup_dir)
     print(f"  backed up to {dest}")
     conn = rc.sqlite3.connect(a.db)

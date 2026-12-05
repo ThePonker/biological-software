@@ -58,7 +58,8 @@ def backup(db_path, what: str, backup_dir=BACKUP_DIR) -> str:
     if away_active():
         raise RuntimeError("away mode: this is a read-only copy; nothing may be changed or backed up here")
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    dest = os.path.join(backup_dir, f"observatum_pre_{what}_{stamp}.db")
+    stem = os.path.splitext(os.path.basename(str(db_path)))[0]
+    dest = os.path.join(backup_dir, f"{stem}_pre_{what}_{stamp}.db")
     os.makedirs(backup_dir, exist_ok=True)
     if os.path.exists(dest):
         raise FileExistsError(f"backup already exists: {dest}")

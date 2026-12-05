@@ -277,12 +277,16 @@ def main():
             sys.exit(f"Missing {f} in {csv_dir}")
 
     if "--out" in args:
+        from shared.away_mode import refuse_if_away  # noqa: E402
+        refuse_if_away("build_pantheon_db")
         build(opt("--out"), csv_dir, uksi)
         return
     if "--replace" not in args:
         print(__doc__)
         return
 
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("build_pantheon_db")
     live = str(paths.PANTHEON_DB)
     new = live + ".new"
     if os.path.exists(new):

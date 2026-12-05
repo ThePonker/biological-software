@@ -16,7 +16,6 @@ Kept taxa and TVKs newer than the release are not in tvk_remap and are left alon
 """
 import os, re, sqlite3, sys
 from collections import Counter
-from datetime import datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -46,7 +45,7 @@ if APPLY and not live_new:
 if not has_remap(NEWDB):
     sys.exit(f"  x {NEWDB} has no tvk_remap table -- run build_uksi_from_release.py first")
 u = sqlite3.connect(f"file:{NEWDB}?mode=ro", uri=True)
-o = sqlite3.connect(str(paths.OBSERVATUM_DB))
+o = sqlite3.connect(f"file:{paths.OBSERVATUM_DB}?mode=ro", uri=True)   # read-only until the backup is made
 
 remap = {a: b for a, b in u.execute("SELECT old_tvk, new_tvk FROM tvk_remap WHERE new_tvk IS NOT NULL AND new_tvk != old_tvk")}
 tcols = [r[1] for r in u.execute("PRAGMA table_info(taxa)")]
@@ -159,9 +158,13 @@ def old_name_differs(old, new) -> bool:
 if not APPLY:
     sys.exit("\n  DRY RUN -- nothing changed. After the UKSI swap, re-run with --apply.\n")
 
-bk = os.path.join(os.path.dirname(str(paths.OBSERVATUM_DB)), f"observatum_pre_uksi_remap_{datetime.now():%Y%m%d_%H%M%S}.db")
-src = sqlite3.connect(str(paths.OBSERVATUM_DB)); dst = sqlite3.connect(bk); src.backup(dst); dst.close(); src.close()
+from shared.away_mode import refuse_if_away  # noqa: E402
+refuse_if_away("remap_record_tvks")
+from scripts import report_common as rc  # noqa: E402
+bk = rc.backup(paths.OBSERVATUM_DB, "uksi_remap")
 print(f"\n  backup: {bk}")
+o.close()
+o = sqlite3.connect(str(paths.OBSERVATUM_DB))                # read-write only now, after the backup
 # the species each record had before (14 Oct 2026: a remap is an edit here -- the next iRecord
 # sync must not undo it -- and the record's photos follow the new name, as a re-det does)
 before = {tbl: {rid: (o.execute(f"SELECT species_name FROM {tbl} WHERE id=?", (rid,)).fetchone() or [""])[0]

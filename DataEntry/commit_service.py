@@ -247,6 +247,8 @@ def _eligibility(row: Dict) -> Optional[str]:
         return "bad_qty"           # 'c.20', '0' -- stays in staging (DE9)
     if not read_vc(row.get("vc_number"))[0]:
         return "bad_vc"            # '0', '41a' -- stays in staging
+    if not any(str(row.get(k) or "").strip() for k in ("grid_ref", "vc_number", "vice_county")):
+        return "no_location"       # no grid ref and no VC: nowhere to place it (doc 92 section 9)
     return None
 
 
@@ -265,15 +267,18 @@ def is_blank_row(row: Dict) -> bool:
 # sex split typed with the sex left "Not recorded", or a block of sheet re-entered.
 # One definition, used here before commit and by scripts/check_data_entry_batches.py
 # after it (fault F28, 8 Oct 2026).
-DOUBLE_KEY = ("species_name", "date", "grid_ref", "method", "trap_number", "sex", "stage")
+DOUBLE_KEY = ("species_name", "date", "grid_ref", "method", "trap_number", "sex", "stage",
+              "sub_location")
 
 
 def double_key(row: Dict) -> tuple:
-    """The "same entry twice" key of a row. A blank sex counts as "Not recorded" (the key only;
-    the stored value is unchanged)."""
+    """The "same entry twice" key of a row. A blank sex counts as "Not recorded"; spaces in the
+    grid ref are ignored ("SU 74288 54296" = "SU7428854296"); records in different
+    sub-locations are not doubles (5 Dec 2026). The key only; stored values are unchanged."""
     vals = {k: str(row.get(k) or "").strip().lower() for k in DOUBLE_KEY}
     if not vals["sex"]:
         vals["sex"] = "not recorded"
+    vals["grid_ref"] = "".join(vals["grid_ref"].split())
     return tuple(vals[k] for k in DOUBLE_KEY)
 
 
@@ -313,6 +318,7 @@ def precommit_issues(rows, uksi_names: Optional[Dict[str, set]] = None) -> Dict[
               "future date": [], "no site": [], "no grid ref": [],
               "no VC": [], "no recorder": [], "no TVK": [], "name and TVK differ": [], "double": [],
               "to check (held back)": [], "no species (stays in Data Entry)": [],
+              "no grid ref and no VC (stays in Data Entry)": [],
               "stage not on its list": [], "method not on its list": [], "sex not on its list": []}
     from shared.vocab import off_list
     seen = {}
@@ -327,6 +333,8 @@ def precommit_issues(rows, uksi_names: Optional[Dict[str, set]] = None) -> Dict[
             issues["count of 0" if is_zero_qty(row.get("quantity")) else "unreadable No."].append(n)
         if why == "bad_vc":
             issues["unreadable VC No."].append(n)
+        if why == "no_location":
+            issues["no grid ref and no VC (stays in Data Entry)"].append(n)
         if why == "no_species" and not is_blank_row(row):
             issues["no species (stays in Data Entry)"].append(n)  # something typed: unfinished?
         if why is not None:
@@ -497,6 +505,7 @@ def commit_job(db, model, conn, job: Dict, embargo_until: Optional[str] = None,
     skipped_bad_qty = 0
     skipped_zero_qty = 0           # a No. of 0: left in staging (decision 8)
     skipped_bad_vc = 0
+    no_location_ids = []           # no grid ref and no VC: stays in staging (5 Dec 2026)
     no_vc_ids = []                 # grid ref the VC service cannot place: stays in staging
     vc_corrected = 0               # staged VC differed from the grid ref's: the grid ref's written
     skipped_check = 0              # marked "To check": held back on purpose
@@ -551,6 +560,9 @@ def commit_job(db, model, conn, job: Dict, embargo_until: Optional[str] = None,
             continue
         if reason == "bad_vc":
             skipped_bad_vc += 1
+            continue
+        if reason == "no_location":
+            no_location_ids.append(row["id"])     # turned into grid row numbers below
             continue
         placed = None
         if vc_service and (row.get("grid_ref") or "").strip():
@@ -616,6 +628,7 @@ def commit_job(db, model, conn, job: Dict, embargo_until: Optional[str] = None,
     position = {r["id"]: n for n, r in enumerate(repo.fetch_rows(conn, job["id"]), start=1)}
     no_species_rows = [position[i] for i in no_species_rows if i in position]
     no_vc_rows = [position[i] for i in no_vc_ids if i in position]
+    no_location_rows = [position[i] for i in no_location_ids if i in position]
     if kept_blank:
         photo_problems.append("empty grid row(s) kept, a photo or specimen attached or not "
                               "removable: grid row(s) " + ", ".join(
@@ -638,6 +651,8 @@ def commit_job(db, model, conn, job: Dict, embargo_until: Optional[str] = None,
         "skipped_bad_qty": skipped_bad_qty,
         "skipped_zero_qty": skipped_zero_qty,
         "skipped_bad_vc": skipped_bad_vc,
+        "skipped_no_location": len(no_location_ids),
+        "no_location_rows": no_location_rows,
         "skipped_no_vc": len(no_vc_rows),
         "no_vc_rows": no_vc_rows,
         "vc_corrected": vc_corrected,

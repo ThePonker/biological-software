@@ -65,6 +65,8 @@ def main(argv=None) -> int:
     if not a.apply:
         print("\nDRY RUN. Run with --apply to add them. Nothing has been changed.")
         return 0
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("add_staging_check_columns")
     dest = rc.backup(a.db, "add_staging_check_columns", a.backup_dir)
     print(f"  backed up to {dest}")
     conn = sqlite3.connect(a.db)

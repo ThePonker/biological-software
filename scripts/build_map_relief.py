@@ -203,6 +203,8 @@ def build_relief(source, out_dir, attribution, apply, explicit=True) -> int:
         print(f"  relief_gb: would read it without extracting, {CELL_M} m grid, hillshade "
               f"{AZIMUTH:.0f} deg / {ALTITUDE:.0f} deg")
         return 0
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("build_map_relief")
     print(f"\n[relief / gb] {CELL_M} m grid, light {AZIMUTH:.0f} deg at {ALTITUDE:.0f} deg", flush=True)
     grid, extent, used, skipped = mosaic(iter_tiles(src))
     if grid is None:

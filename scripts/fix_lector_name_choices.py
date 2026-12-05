@@ -163,6 +163,8 @@ def main(argv=None, db=None, uksi_db=None, synonym_file=None, backup_dir=None):
     if not changes:
         print("\nNothing has been changed.")
         return 0
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("fix_lector_name_choices")
     dest = backup(db, backup_dir or config.BACKUP_DIR)
     apply(db, changes)
     print(f"\nDone. Backup: {dest}")

@@ -67,7 +67,7 @@ def test_row_photos_become_the_records_at_commit(tmp_path):
     pl.ensure_schema(conn)
     jid = repo.create_job(conn, "Personal", "Personal", None, None)
     rid = repo.insert_row(conn, jid, {"species_name": "Amara aenea", "date": "05/06/2026",
-                                      "quantity": "1", "recorder": "Heeney, W.J."})
+                                      "quantity": "1", "recorder": "Heeney, W.J.", "vc_number": "12"})
     pl.add_staging_link(conn, "Photos/Life/x/Specimen/Amara aenea gen 5.vi.26.jpg", rid)
     conn.commit()
     assert pl.staging_counts(conn, [rid]) == {rid: 1}

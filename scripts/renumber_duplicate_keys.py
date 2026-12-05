@@ -90,6 +90,8 @@ def main(argv=None) -> int:
     if not changes:
         print("  nothing to do. Nothing has been changed.")
         return 0
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("renumber_duplicate_keys")
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     os.makedirs(a.backup_dir, exist_ok=True)
     dest = os.path.join(a.backup_dir, f"observatum_pre_renumber_keys_{stamp}.db")

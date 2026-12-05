@@ -95,6 +95,8 @@ for nm, why in skipped:
 if not APPLY or not plan:
     sys.exit("\n  DRY RUN -- nothing changed. Re-run with --apply.\n" if not APPLY else "  nothing to do")
 
+from shared.away_mode import refuse_if_away  # noqa: E402
+refuse_if_away("restore_dropped_statuses")
 print(f"\n  backup: {backup(paths.CODEX_DB, 'codex')}")
 try:
     for t, nm, keep in plan:

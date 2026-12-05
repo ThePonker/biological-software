@@ -139,6 +139,8 @@ def main(argv=None) -> int:
     if not links:
         print("  nothing to link. Nothing has been changed.")
         return 0 if not problems else 1
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("apply_photo_review")
     dest = backup(a.db, a.backup_dir)
     print(f"  backed up to {dest}")
     conn = sqlite3.connect(a.db)

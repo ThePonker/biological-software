@@ -23,7 +23,7 @@ APPLY, REPLACE = "--apply" in sys.argv, "--replace" in sys.argv
 
 rows = [r for r in csv.DictReader(open(SRC_CSV, encoding="utf-8-sig")) if (r.get("profile_text") or "").strip()]
 u = sqlite3.connect(f"file:{paths.UKSI_DB}?mode=ro", uri=True)
-o = sqlite3.connect(str(paths.OBSERVATUM_DB))
+o = sqlite3.connect(f"file:{paths.OBSERVATUM_DB}?mode=ro", uri=True)   # read-only until the backup is made
 cols = {r[1] for r in o.execute("PRAGMA table_info(species_profiles)")}
 if not {"species_name", "species_tvk", "profile_text"} <= cols:
     sys.exit(f"  x observatum.db species_profiles lacks expected columns (has: {sorted(cols)}) -- nothing done")
@@ -69,10 +69,13 @@ if not APPLY:
 if not plan:
     sys.exit("  nothing to write")
 
-bk = os.path.join(os.path.dirname(str(paths.OBSERVATUM_DB)),
-                  f"observatum_pre_profiles_{datetime.now():%Y%m%d_%H%M%S}.db")
-src = sqlite3.connect(str(paths.OBSERVATUM_DB)); dst = sqlite3.connect(bk); src.backup(dst); dst.close(); src.close()
+from shared.away_mode import refuse_if_away  # noqa: E402
+refuse_if_away("import_own_profiles")
+from scripts import report_common as rc  # noqa: E402
+bk = rc.backup(paths.OBSERVATUM_DB, "profiles")
 print(f"\n  backup: {bk}")
+o.close()
+o = sqlite3.connect(str(paths.OBSERVATUM_DB))                # read-write only now, after the backup
 now = datetime.now().isoformat(timespec="seconds")
 extra = [c for c in ("order_name", "family") if c in cols]
 try:

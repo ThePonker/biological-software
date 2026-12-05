@@ -845,6 +845,8 @@ def main():
     if why:
         print(f"Refused: {why}. Nothing has been changed.")
         sys.exit(1)
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("reset_database")
     success = build_new_database(out)
     sys.exit(0 if success else 1)
 

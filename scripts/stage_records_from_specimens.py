@@ -216,6 +216,8 @@ def apply(db_path, items, backup_dir=rc.BACKUP_DIR) -> dict:
     """Back up, then one Data Entry row per stage/review item. Returns counts."""
     from shared import specimen_records as sr
     from shared import specimen_staging
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("stage_records_from_specimens")
     dest = rc.backup(db_path, "stage_specimen_records", backup_dir)
     print(f"  backup: {dest}")
     conn = sqlite3.connect(db_path)
@@ -294,6 +296,8 @@ def undo(db_path, apply_it: bool, backup_dir=rc.BACKUP_DIR) -> int:
     if os.path.basename(str(db_path)).lower() != "observatum.db":
         print("  --apply works on observatum.db only")
         return 2
+    from shared.away_mode import refuse_if_away  # noqa: E402
+    refuse_if_away("stage_records_from_specimens")
     print(f"  backup: {rc.backup(db_path, 'undo_specimen_records', backup_dir)}")
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row

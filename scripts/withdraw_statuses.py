@@ -398,6 +398,8 @@ if not APPLY:
 if not plan:
     sys.exit("  nothing to do")
 
+from shared.away_mode import refuse_if_away  # noqa: E402
+refuse_if_away("withdraw_statuses")
 print(f"  backup: {backup(paths.CODEX_DB, 'codex')}")
 now = datetime.now().isoformat()
 try:
