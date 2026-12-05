@@ -1,6 +1,6 @@
 # Architecture
 
-## Updated 24 October 2026 (Lector window, startup, map layer files, away mode, shared rule homes)
+## Updated 3 December 2026 (shared rule homes, away-mode guards, Codex rebuild, UKSI scripts)
 
 ---
 
@@ -42,7 +42,7 @@ Biological Software/
 │   ├── repositories/        CodexRepository · PantheonRepository
 │   └── services/            PantheonAnalysisService
 ├── Observatum/              Main app; src/ re-exports from shared/ via shims
-├── DataEntry/               Drop-in package, 23 modules — see 09
+├── DataEntry/               Drop-in package, 38 modules — see 09
 ├── Examen/                  Assessment tool — see 08
 │   └── workbook_export.py   Multi-sheet Excel assessment workbook
 ├── Codex/                   Conservation manager GUI
@@ -52,7 +52,7 @@ Biological Software/
 ├── scripts/                 Build, reset, import, patch and check scripts
 │   ├── build_gb_basemap.py  Builds the GB basemap for Data Entry — keep (moved here 7 Oct)
 │   └── _oneoff/             One-off data-changing scripts, git-ignored, archived later
-├── launchers/               run_atrium, run_codex, run_lector (console), run_lector_gui, run_munia, run_away (§8)
+├── launchers/               run_atrium, run_codex, run_lector (console), run_lector_gui, run_munia, run_away (§4f)
 ├── tests/                   pytest suite (count in 02); manual_import_files/ for Wil's import tests
 ├── _archive/                Retired code, dated
 └── docs/                    This set, the research documents, drafts/, archive/
@@ -112,7 +112,7 @@ implementation, and the shim is the small one.
 | Curator | read | — | read | — | — |
 | Lector | — | — | read | — | — |
 | ~~Tabella~~ (retired) | — | read | read | — | read |
-| Codex Manager | — | read/write | read | read | — |
+| Codex Manager | — | read (every connection is `connect_ro`) | read | read | — |
 | Munia | — | — | — | — | — |
 
 ---
@@ -238,7 +238,7 @@ lines). Manual: `Lector/docs/manual/manual.md`.
 | Species lookup in imports | `shared/species_lookup.py`, `species_lookup_entries.py` | the three import wizards (C4 stage 1) |
 | iRecord record link | `shared/irecord_links.py` | record details, Mapping square list, cleaning report |
 | Specimen ↔ field record | `shared/specimen_links.py`, `record_match.py` | Edit Specimen, link/unlink scripts, reports |
-| Grid ref ↔ lat/long | `shared/osgb.py` (+ `maps/project_many.py`) | imports, Data Entry, Mapping |
+| Grid ref ↔ lat/long | `shared/osgb.py` (+ `maps/project_many.py`) | imports, Data Entry, Mapping; `VCLookupService.parse_grid_ref` reads grid refs (tetrads too) through it |
 | Tick mark | `shared/tick_mark.py` | Observatum tick column, Lector check boxes |
 | Fit a window to the screen | `shared/fit_to_screen.py` (`fit_to_screen`, `scroll_body`) | Observatum dialogs and wizards, Curator, Munia, standalone Data Entry, Lector |
 | Read-only reference connections | `shared/db_open.py` (`connect_ro`) | every app |
@@ -246,7 +246,16 @@ lines). Manual: `Lector/docs/manual/manual.md`.
 | Checklist order within a family | `shared/checklist_order.py` | drawer assignment, batch maps. Files built by `scripts/build_checklists.py` into `shared/checklists/*.csv` (git-ignored) |
 | Tick colour | `shared/tick_style.py` | green ticks everywhere |
 | Date display (dd/mm/yyyy) | `shared/display_format.py` (`dmy`) | every screen that shows a date |
-| Away mode | `shared/away_mode.py` | `DatabaseManager`, Munia, Data Entry (§8) |
+| Away mode | `shared/away_mode.py` (+ `shared/db_open.py` `connect_rw`) | `DatabaseManager`, Munia, Data Entry, and the writers listed in §4f |
+| People: every spelling of a name mapped to one standard name (display and filters only; stored records are never changed) | `shared/people.py` (`people_checks.py`, `people_split.py`) | recorder filters, record detail, Settings > People, `scripts/export_people_for_phone.py` |
+| Sensitive species: held back from every iRecord upload file | `shared/sensitive_species.py` (`hold_back`) | every iRecord export route; Settings > Sensitive species |
+| Spelling of a stage / method / sex / certainty | `shared/vocab.py` (`standard`, `off_list`) | Data Entry (`row_cleaning`, commit), Add Specimen, Edit Observation sample fields, import wizard |
+| Taxonomic sort key | `shared/taxonomic_sort.py` | Observatum (its `constants.py` imports from here) |
+| Vice-county from a grid reference | `shared/vc_rule.py` | Data Entry grid, photo intake, workbook loader, commit re-check |
+| Tidying a project or client name before it is stored | `shared/project_names.py` | Data Entry jobs, commit, import wizard, Mark as Commercial, project rename |
+| How a staged Data Entry value is stored | `DataEntry/row_cleaning.py` (`clean_value`, `clean_row`) | the grid and `staging_repo` (and so every writer of staged rows) |
+| Excursio import bookkeeping tables (`entry_imports`, `entry_sources`, `entry_traps`, `entry_trap_emptyings`) | `DataEntry/import_store.py` | the Excursio import (screen not built yet) |
+| Which open job an export belongs to | `DataEntry/job_matcher.py` (open jobs only) | the Excursio import (screen not built yet) |
 | Species identity keys on import | `shared/observatum_keys.py` | the import paths (F82) |
 
 ### 4f. Away mode (Round 9, 18 Oct; built, not yet tested by Wil)
@@ -262,9 +271,24 @@ separate job (D13).
 - **Making the copy:** `scripts/make_away_copy.py` (copy made at Observatum close; a nightly task is
   set up by hand: `make_away_copy.py --show-task-command` prints the command). One-off laptop setup:
   `scripts/setup_away_laptop.py`. Start with `launchers/run_away.bat`.
-- **Not yet covered (historical, as written 24 Oct 2026 -- check `06` for what is still open):** photo moves and some direct read-write opens bypass the guard; the Lector store and
-  Codex Manager still connect writable (`06` F90; Round 12 fixes the photo moves and direct
-  writes).
+- **What refuses on an away machine** (checked against the code, 3 Dec 2026):
+  - *Opens read-only:* `DatabaseManager` (`_open` forces `mode=ro` when `paths.AWAY_MODE`), Munia
+    (`get_connection`), Codex Manager (read-only on every machine -- every connection is `connect_ro`).
+  - *Refuses to open:* Data Entry (`DataEntry/embed.py`, `DataEntry/__main__.py`), the Lector store
+    (`LectorStore`) and `Lector/upgrade.apply`.
+  - *`connect_rw` (`shared/db_open.py`) raises `AwayReadOnly`:* the one way to open a database for writing outside
+    `DatabaseManager`. Used by the specimen-check and make-specimens writers, bench photos, photo moves,
+    observation detail and export, the commercial reports dashboard, the cleaning dashboard, the alias
+    service, and the People and Sensitive species settings panels.
+  - *Check `away_active()` and stop:* visit-weather saving, backup settings, the nightly backup, the species
+    index cache, Examen's benchmark choices and status marks, drawer assignment, the observation tab, and the
+    photo moves in `photo_files` / `photo_housekeeping` (`refuse_if_away`).
+  - *Scripts that call `refuse_if_away`:* `build_codex_db`, `seed_codex`, `restore_database`, `prune_backups`,
+    `move_photos`, `standardise_specimen_names`, `load_workbook_to_staging`, `load_atlases`, `organise_reviews`,
+    `prepare_ne_reviews`, `build_gb_basemap`, `build_map_layers`, `build_env_layers`, `build_vc_splits`,
+    `convert_vc_shapefile`, `add_data_reference`, `upgrade_db_20261203`; `add_people_tables`, `add_report_tables`,
+    `report_common` and `setup_nightly_backup` check `away_active()`.
+  - *Not covered:* every other data-writing script has no refusal (open items in `03`, "Away-mode refusals").
 
 ---
 
@@ -284,15 +308,15 @@ python scripts/build_codex_db.py     # JNCC spreadsheet → designations,
 python scripts/seed_codex.py         # invertebrate filter check
 ```
 
-`build_codex_db.py` **deletes and recreates** codex.db, preserving
-`manual_entries`, `reviews` and `species_profiles` from the old file first.
-Schema changes therefore take effect on rebuild with no migration.
-
-Back up first, always:
-
-```powershell
-python -c "import sqlite3,paths,os,datetime; d=r'C:\BiologicalSoftware_Backups\reference'; p=os.path.join(d,'codex_pre_X_'+datetime.datetime.now().strftime('%Y%m%d_%H%M%S')+'.db'); s=sqlite3.connect(str(paths.CODEX_DB)); t=sqlite3.connect(p); s.backup(t); t.close(); s.close(); print(p)"
-```
+`build_codex_db.py` backs itself up and never deletes. Order, from the script: refuses on an away machine and
+if `codex.db-wal` / `-journal` holds data (an app is open); takes a verified copy of the old `codex.db` into
+`C:\BiologicalSoftware_Backups\kept\` (`backup_service.write_kept_copy`, label `pre-codex-rebuild`; no copy, no
+build); reads the rows to keep (`manual_entries`, manual `sqs_scores`, `reviews`, `species_profiles`) with the old
+file opened read-only; builds `data\codex_new.db`; compares the kept counts; only then moves the old file to
+`C:\BiologicalSoftware_Backups\reference\codex_replaced_<time>.db` and puts the new file in its place. A
+`codex_new.db` left by a failed run is moved aside to `codex_new_failed_<time>.db`. Schema changes take effect on
+rebuild with no migration. No separate backup command is needed; **do not back up with a `python -c` that opens
+`codex.db` read-write** (the old command did, and is removed).
 
 ### JNCC update
 
@@ -307,11 +331,16 @@ the Nameserver mapping -- every name TVK to its recommended TVK. First done
 6 October 2026 (December 2023 → July 2025).
 
 ```
-python scripts/check_uksi_simplified.py  <xlsx>   # what it resolves (read only)
 python scripts/build_uksi_from_release.py <xlsx>  # writes data/uksi_2025.db only
-python scripts/check_uksi_2025.py                 # duplicates, lost names, TVK-keyed data
-python scripts/lookup_lost_names.py               # current taxa for lost names (read only)
+python scripts/check_uksi_synonyms.py             # synonym check on the live uksi.db
 ```
+
+**Missing: recover before the next UKSI release.** This procedure used to name three checking scripts:
+`check_uksi_simplified.py` (what the file resolves, read only), `check_uksi_2025.py` (duplicates, lost names,
+TVK-keyed data) and `lookup_lost_names.py` (current taxa for lost names). None of them is in the repo (`scripts/`
+has no such files and git history has no commit adding them), so they were either never committed or were lost,
+the same way `uksi_extractor.py` and `build_pantheon_db.py` once were. Until they are recovered or rewritten the
+checks have to be done by hand from the builder's own report.
 
 The builder keeps `uksi.db`'s schema exactly (copied from the current file),
 current taxa only (REDUNDANT_FLAG excluded), every other Latin name a synonym,

@@ -93,8 +93,10 @@ def test_species_account_blocks(world):
     doc, _ = _pack(world)
     text = _text(doc)
     assert text.count(report_pack.PLACEHOLDER) == 3
-    assert ("Recorded on 10 May 2026 at SK 123 456 (one, pitfall; det. A. Smith); "
-            "and on 11 June 2026 at SK 124 457 (one, sweep).") in text
+    # the workbook's wording (Wil, 3 Dec 2026): places, months, individuals
+    assert "Recorded from North in May and June (2 individuals)." in text
+    assert "Recorded from South in May (1 individual)." in text
+    assert "SK 123 456" not in text and "Recorded on " not in text
     assert "Records:" not in text
     hl = [r for p in doc.paragraphs for r in p.runs if r.text == report_pack.PLACEHOLDER]
     assert hl and all(r.font.highlight_color is not None for r in hl)
@@ -144,7 +146,7 @@ def test_preview_note_and_visits_from_staged_rows(world):
     assert note and "'Notts job'" in note[0].text and note[0].runs[0].italic
     assert [r.cells[0].text for r in doc.tables[0].rows[1:]] == ["10 May 2026", "10 May 2026",
                                                                   "11 June 2026", "11 June 2026"]
-    assert "SK 9 9 (one, net; det. B. Jones)" in _text(doc)
+    assert "Recorded from North in May and June (2 individuals)." in _text(doc)   # staged rows
     plain_doc, _ = _pack(world, "np.docx")
     assert "Preview of the uncommitted" not in _text(plain_doc)
 

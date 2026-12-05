@@ -74,8 +74,9 @@ class EmbargoDialog(QDialog):
         v.addLayout(row)
 
         self.rb_embargo.toggled.connect(self.date.setEnabled)
-        self.rb_none.setChecked(True)   # default: no embargo, chosen deliberately
-        self.date.setEnabled(False)
+        # default: embargoed for two years (Wil, 5 Dec 2026) -- a client's records are only
+        # released by picking "No embargo" on purpose, never by a single OK
+        self.rb_embargo.setChecked(True)
         cur = QDate.fromString(str(current or "")[:10], "yyyy-MM-dd")
         if cur.isValid() and cur > QDate.currentDate():
             self.date.setDate(cur)

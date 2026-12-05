@@ -1,6 +1,6 @@
 # Backlog
 
-## Updated 30 November 2026 (report drafts, one word list, spelling tidy; see "Next (30 Nov)"); older sections below
+## Updated 5 December 2026 (see "Next (5 Dec)"); older sections below
 ## Check this before starting a session.
 
 This file is the working list: how we work, what is next, what is decided but not built,
@@ -25,6 +25,81 @@ Round 8 commit, `6b76546` in the agents' clone). Every outstanding test passed (
 Lector is paused. **Q1 (the next big job) is still Wil's to decide**; the small-fixes round
 comes first either way. *(Update 24 Oct: Q1 was settled by the order of work of 14 Oct and the
 24 Oct plan below; Rounds 5–11 are built, see "Next (24 Oct)".)*
+
+---
+
+## Next (5 Dec): Excursio decisions; review of 5 Dec; still to commit
+
+**Not yet committed on Wil's PC (delivered and tested 3 Dec, last commit is still `d891ab2`):** the report pack
+species accounts use the workbook wording; `paths.FLAUNA_JOBS_DIR` and the Data Entry folder picker; the docs
+refresh of 3 Dec; and the doc changes of 5 Dec.
+
+**Excursio import round** (Observatum side; the screen waits for sample files from Excursio 0.4.0).
+Decisions are in `09` section 8d and project docs 85, 97, 99 and 101. To build:
+- read visits.csv and join records by `visit_uuid`;
+- write `visit_number` from `job_visit_number` (a visit is a trip), and show any clash for Wil to choose;
+- write a `visit_weather` row for every Commercial visit, trap-only ones included;
+- tidy every imported row (`row_cleaning`), with the trap label alone in Trap;
+- refuse a commit with no grid ref and no VC;
+- keep the phone's UUIDs, so a re-import is refused;
+- double check: add `sub_location`, ignore spaces in grid refs;
+- unidentified rows go in as To check, with the note;
+- report text: "N visits (M survey days)".
+
+**Found in the review of 5 Dec (read-only, Wil's data as of 4 Dec 01:21; nothing changed):**
+- **Off-PC backup:** `backup_status.json` last succeeded on 27 Nov (`D:` nightly). The `D:` drive was not
+  connected on 5 Dec. The rotating copies in `C:\BiologicalSoftware_Backups\current` are up to date (4 Dec).
+- **Commit embargo default (fixed 5 Dec):** the dialog now starts on "Embargo until" two years ahead; it
+  used to start on "No embargo" for a Commercial job whose project has no embargo yet, so one OK releases the records. Hook,
+  Scunthorpe and Bugs of the North have no embargo set on the job.
+- **Elmley (Richard Wilson, May-June 2026):** 47 Commercial records with no embargo. Wil (5 Dec): embargo
+  until one year after the last record (2027-06-19), and Emus hirtus on the Sensitive species list:
+  `scripts/_oneoff/tidy_5dec_20261205.py` (which also sets the Hook site name).
+- **Client "TBC"** on the Hook and Scunthorpe jobs: commit writes the client into every record and the survey
+  key, so it should be set before commit.
+- **Hook rows with no site name:** 73 rows by 4 Dec 16:48; set to "Hook" by the same script.
+- **Scunthorpe:** method "Netting" (1 row) and sex "not recorded" in lower case (2 rows) are off the lists;
+  Check lists them before commit. 19 rows show in the double check, Hook 10.
+- **Oberea oculata** is on the sensitive list, but its 2021 record (id 18121) is already on iRecord
+  (23374495). The list stops new uploads only. Deleted on iRecord 5 Dec at Wil's request ("record cannot be
+  found"); Observatum keeps its copy.
+- **Same-entry pairs already committed:** 141 groups of identical Commercial records (Machen 33, Kent Deadwood
+  29, Bicester 21...). The ones looked at are separate specimens entered one per row (same batch), so species
+  figures are unaffected. Noted only so the double check's flags on similar rows are not a surprise.
+- **Project doc 85** says Commercial weather by site "needs Observatum's planned rebuild of visit_weather". That
+  rebuild is done: `visit_weather` has `site_name` in its unique key (3 Dec).
+- Reference check on the 4 Dec data: ALL MATCH. `ruff check .`: clean. Full suite in the workspace (3 Dec):
+  2804 passed, 2 workspace-only failures.
+
+**Done:** the one record-description wording (Wil, 3 Dec: the workbook's).
+
+---
+
+## Next (3 Dec): Rounds A-F built and pushed (`d891ab2`); what is still open
+
+Rounds A-F were built 2-3 Dec 2026 and pushed as `d891ab2`. Open after them:
+
+- **Away-mode refusals:** about 25 data-writing scripts have no `refuse_if_away` (the ones that have it are
+  listed in `01` §4f). One shared backup helper for the scripts is wanted, so each does not carry its own.
+- **Script backups:** `import_contributed.py` names its backup to the second (two runs in one second use the
+  same name); `remap_record_tvks.py` and `import_own_profiles.py` back up into `data\` beside the database
+  (`fix_uksi_synonyms.py` into `data\_backups\`), not into the backup folder; the dry runs of
+  `import_contributed.py`, `remap_record_tvks.py` and `import_own_profiles.py` open `observatum.db` read-write.
+- **Away refresh:** the databases are copied, checked and swapped as one step, but the static files are copied
+  afterwards one by one, so the refresh as a whole is not all-or-nothing (`shared/away_mode.py`).
+- **Report pack, Appendix A (status definitions):** it lists codes that do not apply in the survey's country, and
+  gives a blank meaning for Notable and pRDB (seen in the 3 Dec review; not re-checked since).
+- **Benchmark:** the median and quartiles come from `statistics` (`Examen/benchmark.py`), not the half-up
+  rule (`shared/rounding.py`).
+- **Dead code:** the accumulation curve `examen_data.py` builds (`site.accumulation`) is read by nothing in Examen.
+- **Sampling-effort table:** not built; it needs trap data.
+- **One record-description wording:** decided 3 Dec (the workbook's), done.
+- **Excursio import screen:** Round C built the foundations (`DataEntry/import_store.py`, `job_matcher.py`,
+  `row_cleaning.py`); the screen waits for current sample files. From project doc 97: the trap label goes only
+  in `trap_number`; `visit_number` comes from `job_visit_number`; rows with no grid ref and no VC are refused
+  (doc 92 section 9); `sub_location` joins the double-check key.
+- **Done 3 Dec:** Kent Deadwood site names tidied. `reset_database.py` builds today's schema again (it had
+  drifted once, fixed in Round 12, and again since).
 
 ---
 
@@ -130,8 +205,8 @@ entered Apr-Oct, 255 made since 24 Nov). **Hook:** 29 specimens were entered by 
 is committed.
 
 **Open, small:** `kept\_expired` grows ~140 MB per
-commit / make / delete (empty by hand); spider default preparation; F120 name spellings (list in the 30 Nov checks workbook); "Luff, Martin" (12 Scunthorpe rows) -> Luff, M.L.?; freeze Coedely, Warwick
-(and Coedely after recommit) in `reference_figures.json` once reports are issued.
+commit / make / delete (empty by hand); F120 name spellings (list in the 30 Nov checks workbook); "Luff, Martin" (12 Scunthorpe rows) -> Luff, M.L.?
+*(Done since: spider default preparation and freezing Coedely and Warwick in `reference_figures.json`, both 30 Nov evening, above.)*
 
 **Planned, not started:**
 - **Field recording app** (Wil and Katy, Pixel phones): iRecord-style quick records plus Coreo-style
@@ -179,9 +254,7 @@ possible doubles 89/83, 90/85 (re-typed on 18 Sep?), 166/137 (*Noctua pronuba* t
 list), 417/413 and 646/644 (same sample, different counts -- separate traps?).
 **Before committing Scunthorpe:** run the tidy script (F118).
 
-**Open, small:** spider (Araneae) default preparation (Wil: alcohol?); a pre-commit check for
-Stage / Method / Sex values (F121); the six name questions (F120); freeze Coedely and Warwick in
-`reference_figures.json`.
+**Open, small:** the six name questions (F120). *(Done 30 Nov: spider (Araneae) default preparation "In alcohol"; the pre-commit check for Stage / Method / Sex values (F121); Coedely and Warwick frozen in `reference_figures.json`.)*
 **Wil to decide:** one spelling per person on records (F120 -- affects stats and iRecord).
 **Next options:** Katy's laptop install (item 10) with an away-mode test first; Data Entry banner
 redesign (item 4); data tidies F15/F16; bracket renames (34).
@@ -250,11 +323,11 @@ the 1280×720 laptop (Test 36).
 
 **Open:**
 - Data tidy (each a script, dry run first): `subfamily` NULL vs '' (F16); two specimens without a TVK
-  (F15); has `link_specimens_to_observations.py --apply` (~1,115 links) been run on the PC?; has
+  (F15); ~~has `link_specimens_to_observations.py --apply` (~1,115 links) been run?~~ answered 3 Dec: only 128 specimens have an `observation_id`, so the ~1,115 certain links were never applied; has
   `rename_bracket_numbers_20261024.py` (F94, 33 "(2)" names) been run?
 - Map content deferred: OS 1:250k colour raster review; Small Settlements; railway tunnels drawn as surface.
-- Wil's decisions: the `seed_codex.py` DELETE; Coedely Park into `reference_figures.json` after Richard's report.
-- Away mode: Lector store and Codex Manager still connect writable (F90).
+- Wil's decisions: the `seed_codex.py` DELETE. (Coedely Park frozen in `reference_figures.json` 30 Nov, done.)
+- Away mode: F90 closed (Codex Manager is read-only; the Lector store refuses away mode). Scripts still open: see "Next (3 Dec)".
 - Big jobs, in the suggested order: specimens → records (Q23–Q33); final Recording Scheme dataset (M1);
   first real iRecord round trip; phone photo intake (B4); batch maps screen (Q41–Q50); Data Entry map
   switch-over; **3D view in Qt's built-in Chromium with three.js (parked by Wil 10 Nov; F107)**.
@@ -304,8 +377,7 @@ The order, from the Claude doc "Suite Review and Development Plan -- 24 Oct 2026
 Observatum checks and the commit are still to do.
 
 **Half built (open):**
-- **Away mode guards** (Round 9). Round 12 fixes the photo moves and direct writes (F90); the Lector
-  store and Codex Manager writable connect are still open.
+- **Away mode guards** (Round 9). Round 12 fixed the photo moves and direct writes; F90 (Lector store, Codex Manager) is closed. About 25 scripts still lack a refusal ("Next (3 Dec)").
 - **B4 photo intake:** phone photos only. No microscope/Mosaic path (Q71), no OneDrive Inbox, no move
   log with undo.
 - **Data Entry map shims:** done -- `DataEntry/raster_map.py` no longer exists and `info_panel.py` /
@@ -314,8 +386,7 @@ Observatum checks and the commit are still to do.
   "Check iRecord return" is kept for old awaiting jobs. (`09` §9 corrected.)
 - **Commercial Reports "coming soon" line** (Site Species List, Project Summary, Site Comparison,
   Survey Effort): schedule or remove.
-- **Sync settings panel:** its options are never saved or read, and it describes the conflict handling
-  A2 replaced: remove or wire up.
+- **Sync settings panel:** done -- archived 10 Nov 2026 (`_archive\sync_panel_20261110`).
 - **Map layers, Wil's checks:** deferred: OS 1:250k Colour Raster (review after Round 11), a map Identify
   tool (asked 19 Oct; names must be joined to shapes at build), Small Settlements (212,705; the type is
   spelled "Small Settlements"; not included); railway tunnels are drawn as surface track.
@@ -324,7 +395,7 @@ Observatum checks and the commit are still to do.
 Q78 data-sharing sentence and the sensitive flag (F15); status printed with its source; scoping-out
 table; SQI per habitat with key species; IEC by grade; compartments untested on real data; C(1) specimen
 photos on field records; the first real iRecord round trip; M1/M2/M3; D13 partner install
-(`reset_database.py` schema drift: Round 12 fixes the schema); Lector Q94, Q95 (Round 12), Q97; the
+(`reset_database.py` schema drift: fixed Round 12, and fixed again 3 Dec); Lector Q94, Q95 (Round 12), Q97; the
 decade option in Mapping; Batch maps screen; map phase 2 (Q37); the edit dialog's stale taxonomy on a
 re-det (`40_Code_Sweep` §2a, F95: Round 12, G1).
 
@@ -649,7 +720,7 @@ From the sweep of notes 30–46, the repo docs, the drafts, the agent briefs and
 | `shared/checklist_order.py` and the hooks exist; `scripts/build_checklists.py` (`8ffd785`) builds `shared/checklists/*.csv` (git-ignored) | code; A1, Q50, Q83 |
 | Longhorn checklist CSV for batch-map order (Q50) | `drafts/batch_maps_design.md` Q9 |
 | Batch maps: "decade" period option in the Mapping tab is still not implemented | `03b` H1–H6 note |
-| Specimen links: has `link_specimens_to_observations.py --apply` (about 1,115 certain links) been run on the PC? The notes say "held" (note 40) and "optional" (note 41) | notes 40, 41 |
+| Specimen links: answered 3 Dec -- only 128 specimens have an `observation_id`, so the about 1,115 certain links were never applied. Whether to apply them is still Wil's call (notes 40, 41) | notes 40, 41 |
 | Observation Data autoload: settled by Round 6 (loads under the splash) | note 42 open decision (closed) |
 | Species search index built last in the background: settled | note 43 (closed) |
 | Gamification display issues (long term) | note 39 §4.10 |

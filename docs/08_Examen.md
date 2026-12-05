@@ -1,7 +1,7 @@
 # Examen
 
 ## Invertebrate assemblage assessment
-## Updated 19 November 2026 (§13 report tools); §9 remaining work and §12 Sundon 12 October
+## Updated 3 December 2026 (§7 saproxylic built; §13 report pack additions); §9 remaining work and §12 Sundon 12 October
 ## Supersedes `29_Examen_Revival_Assessment.md`, whose central finding was wrong,
 ## and the desktop portion of `08_Examen_Web_Design_Spec.md`.
 
@@ -176,7 +176,9 @@ worked specification for backlog E6.
 Badshot Lea, Glory Park. **Implemented.**
 
 **Saproxylic Quality Index + Index of Ecological Continuity** — Fowles 1999 /
-Alexander 2024. Used for Kent Deadwood. **Not implemented at all.**
+Alexander 2024. Used for Kent Deadwood. **Implemented** (backlog E7, 9 Oct 2026): `Examen/saproxylic.py`,
+the list `Examen/reference/saproxylic_scores.csv` (605 scored species in Wil's compiled list; the 598 and 180
+below are the published lists as first read), thresholds in `Examen/saproxylic_config.json`.
 
 The saproxylic framework needs the **598-species** SQI list (not 605 — one species
 was in the published list in error) and the 180-species IEC list graded 1–3. Both
@@ -193,7 +195,8 @@ is 27th in Britain on SQI and 17th on IEC; Piercefield Park has the highest IEC
 of the Wye Valley sites but is *"not significantly better"* on SQI. A report
 gives both and says so.
 
-Until it exists, saproxylic work stays manual. Backlog E7, ~3 days.
+The saproxylic index reads genus-only names too (`saproxylic.detail_taxa`), because its list scores some
+genera on purpose; every other Examen species figure leaves them out (§13).
 
 ---
 
@@ -383,10 +386,16 @@ Every figure comes from the assessment workbook (`report_model.build_report`), n
 - **Report pack** (`report_pack.py`, `report_pack_tables.py`): a Word file in the report
   template's style, to paste into Sections 4–5 and Appendix C. Table 4.1 visits with weather
   (`shared/visit_weather.py`, typed in Data Entry); Table 5.1 species by group with Key Species in
-  brackets; Table 5.2 Key Species; species accounts (Wil's own account where written, else a yellow
-  "[write account]"; the records as one sentence, determiner initials first); Table 5.3 broad
-  biotopes; Table 5.4 SATs; Appendix C; the benchmark sentence. Non-invertebrates left out of the
+  brackets; Table 5.2 Key Species (with a Tier column); species accounts (Wil's own account where written, else a yellow
+  "[write account]"; the records as one sentence, determiner initials first); a table of Key Species on
+  the survey country's priority list (England S41, Wales S7, Scotland SBL, Northern Ireland Priority);
+  Table 5.3 broad biotopes; Table 5.4 SATs; Appendix C; Appendix A (status definitions for the codes in
+  Table 5.2); the benchmark sentence. Non-invertebrates left out of the
   counts are named under Table 5.1. No consultant or index author is named anywhere.
+  Added 3 Dec: a "Surveyors:" line under the title (the survey's own recorders, by the People list's
+  standard name); Table 4.1 is built from the visits themselves -- days with the survey's own records
+  plus days with weather saved in the survey year -- with a Site column only when a day has several
+  sites; the Key Species sentence adds "of which N are Rare Key Species" when there are any.
 - **Status marks** (`status_marks.py`, `status_marks_ui.py`, `status_marks_dialog.py`; examen.db
   `status_downgrades`, `status_downgrade_overrides`): right-click a Key Species on the Species tab
   to mark its published status as likely to be downgraded. Global by TVK (applies to every job,
@@ -401,6 +410,12 @@ Every figure comes from the assessment workbook (`report_model.build_report`), n
   field exists, so deadwood and targeted surveys are unticked by hand), median / IQR (inclusive
   quartiles) / range; the survey being reported never counts in its own benchmark.
 - **Invertebrates only** (`shared/invertebrate_filter.py`): one rule for every species figure.
+- **Genus and aggregate names are never species** (2 Dec 2026): names of kind genus, family-and-above or
+  aggregate (`shared/record_kinds.NOT_A_SPECIES`) are kept apart (`not_species` on the analysis) and left out
+  of the species count and every figure built on it; only the saproxylic index still reads them.
+- **Percentages round half up** (3 Dec 2026): `shared/rounding.ratio_half_up`, used by the workbook,
+  the assemblage tab and the benchmark's survey percentage. The benchmark's median and quartiles still
+  come from Python's `statistics` (open item, `03`).
 - **Data Entry job preview** (`examen_data.load_entry_job_detail`, `entry_job_picker.py`): the
   rows a commit would write (commit_service's own eligibility and `row_kwargs`) plus the survey's
   committed records. Built and tested; its button is hidden (Wil commits before analysing).

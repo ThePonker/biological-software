@@ -66,9 +66,9 @@ not to use it. Telfer paraphrases it as "fewer than 15", which is probably where
 the code's reading came from.
 
 No headline survey is affected (all have far more than 15 scoring species); it
-bites on habitat and assemblage sub-SQIs with exactly 15. **Decision:** follow
-Pantheon's words (≥16) — a two-line change in `pantheon_analysis_service.py` and
-`workbook_export.py`, plus the tooltips' wording.
+bites on habitat and assemblage sub-SQIs with exactly 15. **Decision (superseded):** the
+recommendation was to follow Pantheon's words (≥16), a two-line change in `pantheon_analysis_service.py`
+and `workbook_export.py`. **Superseded by `03c` E16: the threshold stays at 15 scoring species**, by Wil's decision.
 
 ---
 

@@ -68,10 +68,10 @@ parallel enrichment paths remained (project table from `examen_data`, detail tab
 `PantheonAnalysisService`).
 
 **E6. Compartment analysis.** ✅ Built 9 Oct -- `Examen/compartments.py`, threshold in
-`compartment_config.json` (5%): per `sub_location` records, species, key, SQI (each run through
+`compartment_config.json` (5%): per compartment (site + `sub_location`, decision 2 Dec 2026) records, species, key, SQI (each run through
 the same `analyse`), below-threshold flagged; Overview, workbook sheet, PDF/Word; shown with 2+
-compartments. **No real record has a `sub_location` yet** -- tested on a simulated split. 0.5 day. Maps onto `sub_location`, already captured
-by Data Entry. Standard practice — the 2025 Bicester report gives seven
+compartments. 0.5 day. Maps onto `site_name` and `sub_location`, already captured
+by Data Entry; one site is named by the area alone, several sites by "Site - area". Standard practice — the 2025 Bicester report gives seven
 compartments with their own counts and a stated 5% threshold, which is a worked
 specification.
 
@@ -480,7 +480,7 @@ FuzzyFilterProxyModel ×3, RowStatus ×4 -- confirmed by the analysis.
 **I11. Suite-review leftovers sweep** (decided 12 Oct for the next round, Q90): OBS-22
 (search ranking per tab), OBS-23 (scheme stats' own tetrad code; three saved-filter stores: ✅ done 13 Oct),
 INF5 (architecture doc; refreshed 12 Oct), INF6 (reset-script schemas drifted, e.g.
-`site_name_local` missing from `reset_database.py`'s specimens; Round 12 fixes the schema), INF7 (no tests on
+`site_name_local` missing from `reset_database.py`'s specimens; fixed Round 12, and again 3 Dec), INF7 (no tests on
 CodexRepository, the Pantheon bridge, SQI or backup), INF8 (`seed_codex.py` DELETE of derived
 scores), INF9 (duplicate grid-ref converters), INF10 (close opens uksi.db read-write: ✅ done, `database.py` `read_only=True`), INF11
 (Home Species Info has no status, SQS or literature), CDX-4 (Codex headline count and dates),

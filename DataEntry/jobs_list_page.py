@@ -137,7 +137,11 @@ class NewJobDialog(QDialog):
 
     def _choose_folder(self):
         from PySide6.QtWidgets import QFileDialog
-        d = QFileDialog.getExistingDirectory(self, "Job folder", self.txt_folder.text().strip())
+        start = self.txt_folder.text().strip()
+        if not start:                       # Flauna's job folders (paths.FLAUNA_JOBS_DIR)
+            import paths
+            start = str(paths.FLAUNA_JOBS_DIR) if paths.FLAUNA_JOBS_DIR.exists() else ""
+        d = QFileDialog.getExistingDirectory(self, "Job folder", start)
         if d:
             self.txt_folder.setText(d)
 

@@ -1,6 +1,6 @@
 # Roadmap
 
-## Updated 29 November 2026 (Later: field app and grid ref tool added); Now/Next as of 24 Oct -- the live list is `03`
+## Updated 3 December 2026 (Now line; heading and orphaned risk rows fixed); the 24 Oct order below is historical -- the live list is `03`
 
 ---
 
@@ -36,7 +36,9 @@ are what make an SQI comparable with the literature; the published rule applied
 to current Codex statuses is arguably more correct. Neither is discarded and
 every figure says which it is.
 
-**8. ## Where the phases stand
+---
+
+## Where the phases stand
 
 | Phase | State |
 |---|---|
@@ -53,7 +55,7 @@ every figure says which it is.
 | Startup and laptop sizes | ✅ Rounds 4–6 and 8: window 5.7 s, ready 12 s, longest pause 106 ms; dialogs fit 1280×720 |
 | **Lector in the suite** | ✅ Rounds 7–8 (window, saved searches, exports); tested 9 of 9. **Paused** |
 | Small-fixes round, Rounds 5–6, Rounds 7–11 (maps, Data Entry checking, away mode) | ✅ built; Wil's tests and commits of Rounds 7–11 pending (`03`) |
-| **Now: Round 12** | 🔄 docs, safety, photo naming, test safety, correctness (rounds 12–15 built together) |
+| **Now** | Rounds A–F built 2–3 Dec 2026 and pushed (`d891ab2`); what is open after them is in `03` "Next (3 Dec)" |
 | Final Recording Scheme dataset | Round 20 (scheme M1/M3; Q4) |
 | Photos (A8/A8b) | Partly built (bench photos, Photos window, phone intake); rest in rounds 13 and 18 |
 | Partner's laptop install | Round 26 (Q2) |
@@ -68,8 +70,8 @@ every figure says which it is.
 
 ### Now: the 24 October order (Claude doc "Suite Review and Development Plan -- 24 Oct 2026")
 
-Rounds 12–15 are being built together as "Round 12". One round at a time after that: build, Wil tests,
-commit, then the next.
+*Historical (24 Oct).* Work since 2 Dec runs as lettered rounds (A–F built and pushed 3 Dec, `d891ab2`), not by the
+numbers below; the live list is `03`. One round at a time: build, Wil tests, commit, then the next.
 
 | Round | Job |
 |---|---|
@@ -147,16 +149,9 @@ fast; the limit is Wil's testing time, which is why one main line at a time.
 | **Spread too thin** | Medium | Agreed 12 Oct: one main line at a time, test and commit before the next round |
 | Rebuild reproducibility | — | ✅ Proven 9 Oct (D7) |
 | Stale TVKs in `observatum.db` | Low, compounding | 28 records wait for the next UKSI (Q61) |
-| SQLite over a syncing folder from two machines | — | Decided 12 Oct: separate databases, export/import (Q3). Wil's own laptop: away mode, a read-only copy (17 Oct, built, guards incomplete: `06` F90) |
+| SQLite over a syncing folder from two machines | — | Decided 12 Oct: separate databases, export/import (Q3). Wil's own laptop: away mode, a read-only copy (17 Oct, built; guards completed 3 Dec, `06` F90 closed) |
 | Caches keyed on too little | Low | One found 12 Oct (F47): a cache key must name every input (`05`) |
 | Doc drift | Low | Docs refreshed 24 Oct after Rounds 7–11; update `02`/`03`/`06` with each round's commit |
-
----
-
-izards should still re-enrich (C1). |
-| Stale TVKs in `observatum.db` | Low, compounding | Diagnostic exists; re-run after UKSI updates. |
-| **SQLite over a syncing folder from two machines** | Medium *if attempted* | Needs a decision (D8) **before the partner install / shared scheme dataset**. |
-| Doc drift | Low | Set rewritten 5 September, kept current since; `00_README.md` says how. |
 
 ---
 

@@ -128,8 +128,8 @@ record box in Edit Specimen (Pick…, Clear, "Checked: no field record exists"),
 `shared/specimen_links.py` and `shared/record_match.py`, `link_specimens_to_observations.py`
 (writes a CSV of what it set), `unlink_specimens_from_observations.py`,
 `add_specimen_link_check_column.py` (applied on the PC 11 Oct). Linked specimens count
-against an observation's quantity. *Open:* whether the ~1,115 certain links were applied
-(`03_Backlog.md`, Gathered).
+against an observation's quantity. *Answered 3 Dec:* only 128 specimens have an `observation_id`, so the
+~1,115 certain links were never applied (`03_Backlog.md`, Gathered).
 
 **A11. Specimens with no field record → records.** Big job, about half a day; **recommended
 next (Q1)**. Read-only breakdown built 11 Oct (`scripts/report_specimens_without_records.py`):
@@ -337,13 +337,13 @@ from the known pair. Then retire `observatum_pre_sync_20261009.db` (backups fold
 **D8. Laptop / second-machine access.** *Decided 12 Oct (Q3): each machine keeps its own
 databases; data moves by export and import.* **For Wil's own laptop this was replaced on 17 Oct by
 away mode (Option 2, a read-only copy; built Round 9, not yet tested; `01` §4f).** Q3 still stands for
-the partner's install. Guards incomplete: F90.
+the partner's install. F90 closed; about 25 scripts still lack an away-mode refusal (`03`, "Next (3 Dec)").
 
 **D13. Partner's laptop install.** Winter, after photos and the scheme dataset (Q2). The
 full suite (Q68). Her own empty database, plus perhaps a separate practice database seeded
 with sample data (Q69). Before it: the real-laptop check (dialogs fit 1280×720 since
 Round 5, `shared/fit_to_screen.py`), `uk_vice_counties.svg` and `family_common_names.json`
-present, the packaging work (`04_Roadmap.md`). `reset_database.py` has schema drift (Round 12 fixes the schema).
+present, the packaging work (`04_Roadmap.md`). `reset_database.py` schema drift: fixed Round 12, and fixed again 3 Dec (it builds today's schema).
 
 **D14. Backup drive.** The media library (45 GB) joins the `D:\` mirror (Q13), and the
 off-site copy should move from the USB pen to one of Wil's larger external drives (to
@@ -409,7 +409,7 @@ drift, which is this codebase's dominant failure mode.
 Built 2 October. `contributed_observations` (with contributor, source file, date
 received, permission, import batch); `assessment_records` view for Examen;
 `scripts/import_contributed.py` (columns by heading, UKSI matching, `--replace`).
-Stats and iRecord never see contributed data; Mapping shows it only when chosen as a source. **757 records by 11 Oct** (J. Moore: Birmingham 162, Slade Green 339, Sundon 256). Sundon: a new method "Pitfall" mapped to "Pitfall trap"; one name fixed in the file ("Bobus" → *Bombus pascuorum*); `combined_species_list.py --project` reads committed records for Wil's side.
+Stats and iRecord never see contributed data; Mapping shows it only when chosen as a source. **917 records** (J. Moore; 757 by 11 Oct: Birmingham 162, Slade Green 339, Sundon 256). Sundon: a new method "Pitfall" mapped to "Pitfall trap"; one name fixed in the file ("Bobus" → *Bombus pascuorum*); `combined_species_list.py --project` reads committed records for Wil's side.
 
 **K1. Contributed tab in Observatum.** ✅ Built 9 Oct -- read-only tab after Observation Data:
 tree contributor › project › batch with counts, free-text filter, sortable table

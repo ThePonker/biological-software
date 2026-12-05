@@ -1,6 +1,6 @@
 # Faults
 
-## Updated 30 November 2026
+## Updated 3 December 2026
 ## Open faults carry an action. Closed ones are kept in brief, because knowing
 ## what has already gone wrong is how the rules in `05` were earned. Older closed
 ## faults are in `06b_Faults_Closed.md` (split out 12 Oct). New faults take the
@@ -48,8 +48,8 @@ The 403-row fix of 9 Oct (`fix_uksi_synonyms.py`; synonyms 98,415 → 98,013) is
 the 366 CONFLICT rows carried over from the old file, and NAMES-sheet errors
 such as the *Lamia* rows, which are excluded locally (`scripts/uksi_synonym_corrections.csv`)
 and must be reported to the NHM (F11). Lector holds such names back with a reason; on 12 Oct
-Wil decided his own "+" line in `data\lector_synonyms.txt` should win over the suite list (Q95,
-to build when Lector resumes). **Action:** backlog F14 (`03c`).
+Wil decided his own "+" line in `data\lector_synonyms.txt` should win over the suite list (Q95); built
+24 Oct (F102): a "-" from the suite corrections list never beats his own "+" line (`Lector/synonyms.py`). **Action:** backlog F14 (`03c`).
 
 ### F41. The import wizards' Species Match Report never opened
 *Found and fixed 9 Oct 2026 (I8 import check).* `species_match_report_dialog.py` sits in
@@ -61,8 +61,9 @@ VALID nor WARNING. Both fixed: three dots, and `type(row.status)`. Not yet tried
 *12 Oct:* the Resolve Unmatched Species window was used in all three wizards in the import tests (Round 9 tests 30–31, passed); the separate Species Match Report has still not been seen opened.
 
 ### F5. Curatorial fields almost empty across the collection
-Of 2,745 specimens: preparation 204, condition 8, storage 2, drawer 0. Curator
-does not write them; the Add Specimen dialog captures four, but only for new
+The figures first given here (of 2,745 specimens: preparation 204, condition 8, storage 2, drawer 0) are
+stale and **need re-measuring** (not re-counted since; specimens have been added and drawers filled
+since). Curator does not write them; the Add Specimen dialog captures four, but only for new
 specimens. **Action:** bulk editor — backlog A1.
 *12 Oct:* the bulk editor (A1, "Drawer in hand…") is built; filling is ongoing, drawer by drawer.
 Wil reset all drawers on 12 Oct (428 specimens) because nothing could be removed or moved;
@@ -152,9 +153,6 @@ Closed, checked against the code on 10 Nov (`57efc9b`):
 
 Still open:
 
-### F90. Away mode: the Lector store and Codex Manager still connect writable
-Photo moves and direct writes were fixed in Round 12. **Action:** route both through the read-only guard.
-
 ---
 
 ## Found 10 November 2026
@@ -203,7 +201,7 @@ not notice (see F121). **Action:** `scripts\_oneoff\tidy_names_20261125.py` part
 Method Pitfall trap, Determiner Heeney, W.J., as the rows around them (guarded on the wrong values).
 Run before committing Scunthorpe.
 
-### F120. Person names spelt more than one way
+### F120. Person names spelt more than one way -- IN PROGRESS (People list stages 1-2 built, 2-3 Dec)
 *Found 25 Nov.* Specimens: "Heeeney, WJ." (7), "Falk, S." (384), "S. Falk" (20), "Heeney, W.J, Lamin,
 J." (27) and a few more against "Heeney, W.J." / "Falk, S.J." -- fixed by
 `tidy_names_20261125.py` part A (446 values). Six are left as questions for Wil (Lamin, L.;
@@ -212,6 +210,12 @@ wider:** recorder/determiner hold "Heeney, Wil" (about 20,300 values counted as 
 "Heeney" (about 5,500), "Heeney, Wil. Lamin" and full first names for co-recorders. Changing those
 moves recorder filters, stats and what goes to iRecord. **Wil to decide** whether and how
 (one spelling per person, applied by a dry-run script).
+*Built 2-3 Dec:* instead of changing stored records (iRecord owns their spelling and a sync would write
+it back), a People list maps every spelling to one standard name (`shared/people.py`; tables `people` and
+`people_spellings` made by `scripts/add_people_tables.py`). Stage 1: Settings > People, recorder filters
+and record detail use it. Stage 2: filters, a backup before edits, standard-name columns,
+`scripts/export_people_for_phone.py`. Stored records are not changed. **Still open:** the six name
+questions above; Wil's decision whether to change stored spellings at all.
 
 ### F111. A pytest-xdist worker crash ("node down") in Claude's workspace
 Seen twice (Round 19 and Round 20 full runs, Linux offscreen, `-n 3`), not reproduced on Wil's PC (2,321
@@ -221,6 +225,12 @@ and 2,340 passed). **Watch:** if it appears on the PC, run that file alone with 
 
 ## Closed since 10 October
 
+### F90. Away mode: the Lector store and Codex Manager still connect writable -- CLOSED 3 Dec
+Checked in the code. Codex Manager only reads: nothing in `Codex/` writes, and every connection is `connect_ro`
+(its tabs and `CodexRepository`). The Lector store (`LectorStore`) and `Lector/upgrade.apply` raise
+`AwayReadOnly` on an away machine, so Lector cannot be opened there. Photo moves and direct writes were fixed in
+Round 12. The scripts that still lack a refusal are a separate open item (`03`, "Next (3 Dec)").
+
 ### F121. The pre-commit check did not look at Stage / Method / Sex values -- CLOSED 30 Nov
 *Check before commit* now lists rows whose Stage, Method or Sex is filled in but not spelt as on its
 list in `shared/vocab.py` (`vocab.off_list`; warns, never blocks). The lists became one the same morning
@@ -229,8 +239,11 @@ and existing spellings were tidied. Determiner is not checked (F120, name spelli
 ### F128. Discard relabelled a partly committed job "discarded" -- CLOSED 30 Nov
 Each commit that writes records now adds "Committed N on dd/mm/yyyy hh:mm" to the job's notes
 (`commit_service._note_on_job`; a failed note is reported, not a failed commit). Discard on a job with
-that stamp keeps it "committed" and adds "Discarded N staged row(s)". Jobs committed before 30 Nov carry
-no stamp, so a part-committed old job still becomes "discarded". The iRecord export now keeps earlier
+that stamp keeps it "committed" and adds "Discarded N staged row(s)". Export and clear does the same
+(`export_and_discard` keeps the status "committed" when `has_committed` is true, else "exported"). From 3 Dec
+`has_committed` is one rule for Discard, Export and clear and the jobs page: the stamp, or a record batch
+stamp carrying the job id, or (older commits) Data Entry batches for the same project and client written
+after the job was made. The iRecord export now keeps earlier
 notes after its own. **Open edge:** a reinstate script must also remove the job's commit stamps (the
 next one will).
 

@@ -73,10 +73,10 @@ maintained set should contradict them without saying so.
 
 ## Project notes (claude.ai project, outside the repo)
 
-The working notes of each session (`claude/27` … `claude/46`) live in the claude.ai
-project, not in git. The latest: 41 (Round 3), 42 (Rounds 4–6, Sundon), 43 (handover
-11 Oct), 44 (Lector and Round 8, 12 Oct tests), 45 (the 97 questions and Wil's answers),
-46 (Lector manual). This set is brought up to date from them.
+The dated handover notes and working notes (`claude/27` onwards) live in the claude.ai
+project, not in git. The latest are docs 96 (handover, Rounds A–F, 2 Dec 2026) and 97. Docs 45 (the 97
+questions and Wil's answers) and 46 (Lector manual) are still the references for Q numbers and the
+Lector manual. This set is brought up to date from them.
 
 ## Retired
 
@@ -118,16 +118,17 @@ After finishing:
 2. Move backlog items, do not annotate them in place
 3. Add faults to `06` (next free number at its top), rules to `05`
 4. Add one paragraph to `02b_History.md`
-5. **Commit** — `git add -A` then `git commit`
+5. **Commit** only when Wil asks (`CLAUDE.md`); he pushes. Claude does not commit on its own
 6. **Refresh the off-site copy** if data changed — `01_Architecture.md` §7
 
 ---
 
 ## Conventions
 
-**Patches** go in `scripts/` as `patch_*.py`, print ✓ or ✗ per edit, back the
-file up, and **write nothing if any anchor fails**. They import the module
-afterwards, not merely compile it.
+**Edits** are made directly (`CLAUDE.md`): a small change shows the region and replaces it, a larger
+one rewrites the whole file. Do not write a `patch_*.py` for code. After an edit, import the module
+(compiling is not enough). One-off scripts that change stored data go in `scripts\_oneoff\`, with a
+dry run first and a backup before `--apply`.
 
 **Diagnostics** go in `scripts/` as `check_*.py`, are read-only, re-runnable,
 and end by saying "Nothing has been changed."

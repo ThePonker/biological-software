@@ -82,4 +82,8 @@ def db_path(filename):
 MEDIA_ROOT      = Path(os.environ.get('BIOSOFT_MEDIA_ROOT')
                        or (Path.home() / 'OneDrive' / 'Documents' / 'Media'))
 PHOTOS_LIFE     = MEDIA_ROOT / 'Photos' / 'Life'
+# Flauna's job folders: Jobs\<financial year>\<job>, each with Data, Site Photos, Report...
+# (Wil, 3 Dec 2026). Data Entry's Edit details starts its folder picker here.
+FLAUNA_JOBS_DIR = Path(os.environ.get('BIOSOFT_JOBS_DIR')
+                       or (Path.home() / 'OneDrive' / 'Documents' / 'FLAUNA' / 'Jobs'))
 PHOTO_MOVES_DIR = DATA_DIR / 'photo_moves'   # one log per re-det move (apps), reversible

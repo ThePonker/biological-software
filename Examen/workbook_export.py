@@ -606,7 +606,43 @@ def _contribution_line(contributions):
             "included in every figure")
 
 
-def _occurrences(tvks, project_name, client="", survey_year=None, preview_rows=None, merged=None):
+def occurrence_groups(tvks, project_name, client="", survey_year=None, preview_rows=None,
+                      merged=None):
+    """{tvk: {"places", "months", "n", "by"}}: where, when and how many, from the survey's
+    records (the facts behind both the workbook note and the report pack sentence)."""
+    return _occurrences(tvks, project_name, client, survey_year, preview_rows, merged,
+                        groups_only=True)
+
+
+MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July",
+               "August", "September", "October", "November", "December"]
+
+
+def occurrence_sentence(g) -> str:
+    """The report pack's closing sentence for a species account (Wil, 3 Dec 2026):
+    "Recorded from Ashenbank Wood and Cobham Deer Park in May and June (6 individuals)."
+    More than four places end "and elsewhere"; a collaborator's records add "; contributed
+    by <name>"."""
+    def _and(items):
+        items = list(items)
+        return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+    places = sorted(g["places"])
+    if len(places) > 4:
+        places = places[:4] + ["elsewhere"]
+    months = [MONTH_NAMES[m - 1] for m in sorted(g["months"]) if 1 <= m <= 12]
+    s = "Recorded"
+    if places:
+        s += " from " + _and(places)
+    if months:
+        s += " in " + _and(months)
+    s += " (1 individual" if g["n"] == 1 else f" ({g['n']} individuals"
+    if g["by"]:
+        s += "; contributed by " + ", ".join(sorted(g["by"]))
+    return s + ")."
+
+
+def _occurrences(tvks, project_name, client="", survey_year=None, preview_rows=None, merged=None,
+                 groups_only=False):
     """{tvk: 'Recorded from <sites> in <months>.'} generated from the records.
 
     The reusable profile is stored; the site-specific sentence is generated,
@@ -658,6 +694,8 @@ def _occurrences(tvks, project_name, client="", survey_year=None, preview_rows=N
         except (TypeError, ValueError):
             g["n"] += 1
 
+    if groups_only:
+        return grouped
     for tvk, g in grouped.items():
         months = [MONTHS[m - 1] for m in sorted(g["months"]) if 1 <= m <= 12]
         places = sorted(g["places"])

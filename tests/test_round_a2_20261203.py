@@ -219,7 +219,12 @@ def test_embargo_default_comes_from_the_job_and_edit_details_has_it(qapp):
     from DataEntry.jobs_list_page import NewJobDialog
     future = QDate.currentDate().addYears(1).toString("yyyy-MM-dd")
     assert EmbargoDialog(None, future).value() == future
-    assert EmbargoDialog(None, None).value() is None
+    # no embargo yet: the dialog starts embargoed for two years (5 Dec 2026); "No embargo" is a choice
+    two_years = QDate.currentDate().addYears(2).toString("yyyy-MM-dd")
+    dlg0 = EmbargoDialog(None, None)
+    assert dlg0.value() == two_years and dlg0.date.isEnabled()
+    dlg0.rb_none.setChecked(True)
+    assert dlg0.value() is None and not dlg0.date.isEnabled()
     job = {"id": 1, "name": "J", "mode": "Commercial", "project": "P", "client": "C",
            "embargo_until": future}
     dlg = NewJobDialog(None, [], job=job)

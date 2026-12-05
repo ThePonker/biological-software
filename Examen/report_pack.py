@@ -262,8 +262,12 @@ def export_report_pack(result, detail, project, path, jurisdiction="England",
     if not key["accounts"]:
         doc.add_paragraph("No Key Species recorded.")
     tvk_of = _key_tvks(result)
-    recs = T.records_by_tvk({tvk_of.get(a["species"]) for a in key["accounts"]}, scope,
-                            getattr(result, "merged_tvks", None))
+    # Wil, 3 Dec 2026: "Recorded from <places> in <months> (<n> individuals)." -- the same
+    # facts as the workbook's note (workbook_export.occurrence_groups), imported, not copied
+    from Examen.workbook_export import occurrence_groups, occurrence_sentence
+    groups = occurrence_groups({tvk_of.get(a["species"]) for a in key["accounts"]}, scope[0],
+                               scope[1], scope[2], scope[3], getattr(result, "merged_tvks", None))
+    recs = {t: occurrence_sentence(g) for t, g in groups.items()}
     for acc in key["accounts"]:
         _account(doc, acc, recs.get(tvk_of.get(acc["species"]), ""))
 
