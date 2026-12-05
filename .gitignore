@@ -47,3 +47,4 @@ shared/checklists/*.csv
 
 Claude outputs/
 _r17_shots/
+scripts/field_app/
